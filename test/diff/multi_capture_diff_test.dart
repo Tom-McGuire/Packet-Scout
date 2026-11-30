@@ -2,20 +2,20 @@ import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:packet_inspector/data/repositories/packet_repository.dart';
-import 'package:packet_inspector/data/services/ai/packet_ai_tools.dart';
-import 'package:packet_inspector/data/services/diff/demo_diff_generator.dart';
-import 'package:packet_inspector/data/services/diff/multi_capture_diff_engine.dart';
+import 'package:packet_scout/data/repositories/packet_repository.dart';
+import 'package:packet_scout/data/services/ai/packet_ai_tools.dart';
+import 'package:packet_scout/data/services/diff/demo_diff_generator.dart';
+import 'package:packet_scout/data/services/diff/multi_capture_diff_engine.dart';
 import 'package:network_suite_shared/network_suite_shared.dart';
-import 'package:packet_inspector/domain/models/packet_diff_record.dart';
-import 'package:packet_inspector/ui/features/compare/view_models/capture_compare_view_model.dart';
-import 'package:packet_inspector/ui/features/compare/views/compare_setup_dialog.dart';
-import 'package:packet_inspector/ui/features/compare/views/compare_summary_bar.dart';
-import 'package:packet_inspector/ui/features/compare/views/diff_packet_table.dart';
-import 'package:packet_inspector/ui/features/compare/views/diff_timeline_scrubber.dart';
-import 'package:packet_inspector/ui/features/compare/views/hex_diff_inspector.dart';
-import 'package:packet_inspector/ui/features/inspector/view_models/inspector_view_model.dart';
-import 'package:packet_inspector/ui/features/inspector/views/inspector_screen.dart';
+import 'package:packet_scout/domain/models/packet_diff_record.dart';
+import 'package:packet_scout/ui/features/compare/view_models/capture_compare_view_model.dart';
+import 'package:packet_scout/ui/features/compare/views/compare_setup_dialog.dart';
+import 'package:packet_scout/ui/features/compare/views/compare_summary_bar.dart';
+import 'package:packet_scout/ui/features/compare/views/diff_packet_table.dart';
+import 'package:packet_scout/ui/features/compare/views/diff_timeline_scrubber.dart';
+import 'package:packet_scout/ui/features/compare/views/hex_diff_inspector.dart';
+import 'package:packet_scout/ui/features/inspector/view_models/inspector_view_model.dart';
+import 'package:packet_scout/ui/features/inspector/views/inspector_screen.dart';
 import 'package:provider/provider.dart';
 
 Uint8List _buildUdpTestFrame({

@@ -1,5 +1,10 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:file_picker/file_picker.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../../../core/config/feature_flags.dart';
 import '../../../../core/theme/app_theme.dart';
@@ -91,7 +96,7 @@ class InspectorTopControlBar extends StatelessWidget
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              'Packet Inspector',
+                              'Packet Scout',
                               style: TextStyle(
                                 fontSize: 13,
                                 fontWeight: FontWeight.bold,
@@ -303,6 +308,39 @@ class InspectorTopControlBar extends StatelessWidget
                         ),
                         const SizedBox(width: 8),
                         OutlinedButton.icon(
+                          onPressed: () => _importSyslogFile(context, vm),
+                          icon: Icon(
+                            Icons.article_outlined,
+                            size: 15,
+                            color: vm.hasSyslogOverlay ? AppTheme.accent : null,
+                          ),
+                          label: Text(
+                            vm.hasSyslogOverlay
+                                ? 'Import Syslog (${vm.syslogEntries.length})'
+                                : 'Import Syslog',
+                            style: TextStyle(
+                              fontSize: 11,
+                              color: vm.hasSyslogOverlay ? AppTheme.accent : null,
+                              fontWeight: vm.hasSyslogOverlay
+                                  ? FontWeight.w600
+                                  : FontWeight.normal,
+                            ),
+                          ),
+                          style: OutlinedButton.styleFrom(
+                            side: vm.hasSyslogOverlay
+                                ? BorderSide(color: AppTheme.accent)
+                                : null,
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 8,
+                            ),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(6),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        OutlinedButton.icon(
                           onPressed: () => showDialog(
                             context: context,
                             builder: (ctx) => CustomLibraryDialog(viewModel: vm),
@@ -426,6 +464,17 @@ class InspectorTopControlBar extends StatelessWidget
                             ),
                           ),
                         ),
+                        const SizedBox(width: 4),
+                        IconButton(
+                          tooltip: 'User Manual (PDF)',
+                          icon: Icon(
+                            Icons.help_outline,
+                            size: 18,
+                            color: AppTheme.textSecondary,
+                          ),
+                          visualDensity: VisualDensity.compact,
+                          onPressed: () => _openUserManual(context),
+                        ),
                       ],
                     ),
                   ],
@@ -436,5 +485,72 @@ class InspectorTopControlBar extends StatelessWidget
         },
       ),
     );
+  }
+
+  static final Uri _userManualUri = Uri.parse(
+    'https://github.com/Tom-McGuire/Packet-Scout/blob/main/USER_MANUAL.pdf',
+  );
+
+  Future<void> _openUserManual(BuildContext context) async {
+    try {
+      final ok = await launchUrl(
+        _userManualUri,
+        mode: LaunchMode.externalApplication,
+      );
+      if (!ok && context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Could not open $_userManualUri in browser.'),
+          ),
+        );
+      }
+    } catch (_) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Could not open $_userManualUri in browser.'),
+          ),
+        );
+      }
+    }
+  }
+
+  Future<void> _importSyslogFile(
+    BuildContext context,
+    InspectorViewModel vm,
+  ) async {
+    try {
+      final files = await FilePicker.pickFiles(
+        type: FileType.custom,
+        allowedExtensions: ['csv', 'json', 'log', 'txt'],
+      );
+      if (files.isEmpty) return;
+      final picked = files.first;
+      final String content;
+      if (picked.path != null) {
+        content = await File(picked.path!).readAsString();
+      } else {
+        final bytes = await picked.readAsBytes();
+        content = utf8.decode(bytes, allowMalformed: true);
+      }
+      final count = vm.importSyslogContent(content, fileName: picked.name);
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              count > 0
+                  ? 'Imported $count syslog entries from ${picked.name}'
+                  : 'No valid syslog entries found in ${picked.name}',
+            ),
+          ),
+        );
+      }
+    } catch (e) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Failed to import syslog: $e')),
+        );
+      }
+    }
   }
 }

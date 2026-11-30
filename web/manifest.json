@@ -1,11 +1,11 @@
 {
-    "name": "Packet Inspector",
-    "short_name": "PacketInspector",
+    "name": "Packet Scout",
+    "short_name": "PacketScout",
     "start_url": ".",
     "display": "standalone",
     "background_color": "#1C202B",
     "theme_color": "#1C202B",
-    "description": "AI-Powered PCAP & PCAPNG Packet Inspector and Analyzer.",
+    "description": "AI-Powered PCAP & PCAPNG Packet Scout and Analyzer.",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [

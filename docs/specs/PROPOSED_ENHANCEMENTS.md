@@ -1,4 +1,4 @@
-# Packet Inspector — Proposed Enhancements & Suite Integrations
+# Packet Scout — Proposed Enhancements & Suite Integrations
 
 ---
 
@@ -8,7 +8,7 @@
 Bundle read-only, built-in protocol definitions in the **Custom Protocol Library** for common entertainment lighting and ProAV protocols (**Art-Net**, **sACN / E1.31**, and **Dante / PTPv2**).
 
 ### Motivation
-Packet Inspector already features a two-tier Custom Protocol Library (Transport/Port + fixed-offset Magic Bytes + named field slices) with `<50ms` SQLite retroactive re-labeling. Shipping pre-built definitions for standard show-control and ProAV protocols eliminates manual rule setup on site.
+Packet Scout already features a two-tier Custom Protocol Library (Transport/Port + fixed-offset Magic Bytes + named field slices) with `<50ms` SQLite retroactive re-labeling. Shipping pre-built definitions for standard show-control and ProAV protocols eliminates manual rule setup on site.
 
 ### Proposed Protocol Definitions
 1. **Art-Net**
@@ -32,12 +32,12 @@ Packet Inspector already features a two-tier Custom Protocol Library (Transport/
 ## Issue 2: CLI & IPC File Open Support (`--open-pcap`)
 
 ### Summary
-Support opening `.pcap` / `.pcapng` files directly via CLI argument or loopback IPC so companion tools (such as **TShark Interface**) can launch Packet Inspector straight into an active investigation.
+Support opening `.pcap` / `.pcapng` files directly via CLI argument or loopback IPC so companion tools (such as **TShark Interface**) can launch Packet Scout straight into an active investigation.
 
 ### Proposed Implementation
 - Parse `--open-pcap <filepath>` in `main.dart` on startup and trigger the `PcapBinaryReader` ingestion pipeline automatically.
 - Optional: Expose a lightweight loopback IPC endpoint matching the Network Suite convention (`ARP-Scout` / `Net-Route-Scout`) to load a file into an already-running instance.
 
 ### Acceptance Criteria
-- [ ] Running `packet_inspector --open-pcap /path/to/file.pcapng` opens directly into the indexed capture view.
+- [ ] Running `packet_scout --open-pcap /path/to/file.pcapng` opens directly into the indexed capture view.
 - [ ] Invalid or missing file paths surface a clean error banner without crashing.

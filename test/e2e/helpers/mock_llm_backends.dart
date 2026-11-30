@@ -3,11 +3,11 @@ import 'dart:io';
 
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
-import 'package:packet_inspector/data/repositories/packet_repository.dart';
-import 'package:packet_inspector/data/services/ai/cli_llm_service.dart';
-import 'package:packet_inspector/data/services/ai/llm_provider_service.dart';
-import 'package:packet_inspector/data/services/ai/packet_ai_tools.dart';
-import 'package:packet_inspector/data/services/storage/ai_settings_storage_service.dart';
+import 'package:packet_scout/data/repositories/packet_repository.dart';
+import 'package:packet_scout/data/services/ai/cli_llm_service.dart';
+import 'package:packet_scout/data/services/ai/llm_provider_service.dart';
+import 'package:packet_scout/data/services/ai/packet_ai_tools.dart';
+import 'package:packet_scout/data/services/storage/ai_settings_storage_service.dart';
 
 /// Recorded outbound HTTP request captured by [MockHttpLlmServer].
 class RecordedHttpCall {

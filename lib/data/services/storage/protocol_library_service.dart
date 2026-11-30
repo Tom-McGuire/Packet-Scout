@@ -155,7 +155,7 @@ class ProtocolLibraryService {
     required List<EndpointRule> destinations,
   }) {
     final bundle = {
-      'format': 'packet_inspector_library',
+      'format': 'packet_scout_library',
       'version': 1,
       'exported_at': DateTime.now().toIso8601String(),
       'protocols': protocols.map((p) => p.toMap()).toList(),

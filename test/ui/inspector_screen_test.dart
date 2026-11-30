@@ -2,15 +2,15 @@ import 'dart:io';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
-import 'package:packet_inspector/data/repositories/packet_repository.dart';
-import 'package:packet_inspector/data/services/storage/protocol_library_service.dart';
-import 'package:packet_inspector/ui/features/inspector/view_models/inspector_view_model.dart';
-import 'package:packet_inspector/ui/features/inspector/views/inspector_screen.dart';
-import 'package:packet_inspector/ui/features/protocol_library/views/add_protocol_dialog.dart';
-import 'package:packet_inspector/ui/features/protocol_library/views/add_endpoint_dialog.dart';
-import 'package:packet_inspector/domain/models/custom_protocol_rule.dart';
-import 'package:packet_inspector/domain/models/endpoint_rule.dart';
-import 'package:packet_inspector/domain/models/packet_record.dart';
+import 'package:packet_scout/data/repositories/packet_repository.dart';
+import 'package:packet_scout/data/services/storage/protocol_library_service.dart';
+import 'package:packet_scout/ui/features/inspector/view_models/inspector_view_model.dart';
+import 'package:packet_scout/ui/features/inspector/views/inspector_screen.dart';
+import 'package:packet_scout/ui/features/protocol_library/views/add_protocol_dialog.dart';
+import 'package:packet_scout/ui/features/protocol_library/views/add_endpoint_dialog.dart';
+import 'package:packet_scout/domain/models/custom_protocol_rule.dart';
+import 'package:packet_scout/domain/models/endpoint_rule.dart';
+import 'package:packet_scout/domain/models/packet_record.dart';
 
 void main() {
   testWidgets('InspectorScreen renders toolbar, table, and allows triage mode toggle', (tester) async {
@@ -46,7 +46,7 @@ void main() {
     await tester.pumpAndSettle();
 
     // Verify Title and Toolbar buttons
-    expect(find.text('Packet Inspector'), findsOneWidget);
+    expect(find.text('Packet Scout'), findsOneWidget);
     expect(find.text('Open PCAP'), findsOneWidget);
     expect(find.text('Load Demo'), findsOneWidget);
     expect(find.text('AI Assistant'), findsOneWidget);
@@ -108,7 +108,7 @@ void main() {
     await tester.pumpAndSettle();
 
     // Verify Title and other Toolbar buttons exist
-    expect(find.text('Packet Inspector'), findsOneWidget);
+    expect(find.text('Packet Scout'), findsOneWidget);
     expect(find.text('Open PCAP'), findsOneWidget);
     expect(find.text('Load Demo'), findsOneWidget);
 
@@ -658,5 +658,39 @@ void main() {
       port: 8080,
     );
     expect(ruleWithCustomName.displayName, equals('Web Server (192.168.1.50:8080)'));
+  });
+
+  testWidgets('InspectorTopControlBar renders User Manual (PDF) help icon button', (tester) async {
+    tester.view.physicalSize = const Size(1400, 900);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+
+    final tempDir = Directory.systemTemp.createTempSync('test_inspector_help_');
+    addTearDown(() {
+      if (tempDir.existsSync()) tempDir.deleteSync(recursive: true);
+    });
+    final repo = PacketRepository(
+      storageService: ProtocolLibraryService(storageDirectory: tempDir),
+    );
+    repo.loadDemoCapture();
+    final vm = InspectorViewModel(repository: repo);
+
+    await tester.pumpWidget(
+      MultiProvider(
+        providers: [
+          ChangeNotifierProvider<InspectorViewModel>.value(value: vm),
+        ],
+        child: const MaterialApp(
+          home: InspectorScreen(
+            showAiAssistant: true,
+            aiPanelSlot: SizedBox(),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.byTooltip('User Manual (PDF)'), findsOneWidget);
+    expect(find.byIcon(Icons.help_outline), findsOneWidget);
   });
 }

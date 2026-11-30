@@ -1,11 +1,11 @@
 import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:packet_inspector/data/services/ai/cli_llm_service.dart';
-import 'package:packet_inspector/data/services/ai/llm_provider_service.dart';
-import 'package:packet_inspector/data/services/ai/packet_ai_tools.dart';
-import 'package:packet_inspector/data/services/storage/ai_settings_storage_service.dart';
-import 'package:packet_inspector/data/services/storage/protocol_library_service.dart';
-import 'package:packet_inspector/data/repositories/packet_repository.dart';
+import 'package:packet_scout/data/services/ai/cli_llm_service.dart';
+import 'package:packet_scout/data/services/ai/llm_provider_service.dart';
+import 'package:packet_scout/data/services/ai/packet_ai_tools.dart';
+import 'package:packet_scout/data/services/storage/ai_settings_storage_service.dart';
+import 'package:packet_scout/data/services/storage/protocol_library_service.dart';
+import 'package:packet_scout/data/repositories/packet_repository.dart';
 
 void main() {
   group('CliLlmService Tests', () {
@@ -384,6 +384,78 @@ void main() {
       expect(loaded.codexModel, equals('gpt-4o-mini'));
       expect(loaded.ollamaUrl, equals('http://127.0.0.1:11434'));
       expect(loaded.ollamaModel, equals('llama3:8b'));
+      expect(loaded.maskPiiEnabled, isTrue);
+      expect(loaded.maskMacAddresses, isTrue);
+      expect(loaded.preserveMacOui, isFalse);
+      expect(loaded.maskIpAddresses, isTrue);
+      expect(loaded.maskFilePaths, isTrue);
+    });
+
+    test('sendMessage masks PII in outbound CLI prompt and restores real MAC/IP in ChatMessage', () async {
+      final tempFile = File('${tempDir.path}/dummy_agy_bin')..createSync();
+      storage.saveSettings(AiSettings(
+        backendMode: LlmBackendMode.antigravityCli,
+        agyPath: tempFile.path,
+        maskPiiEnabled: true,
+        maskMacAddresses: true,
+        maskIpAddresses: true,
+        maskFilePaths: true,
+      ));
+
+      String? capturedPrompt;
+      final mockCli = CliLlmService(
+        processRunner: (exe, args, {runInShell = false, timeout}) async {
+          final pIdx = args.indexOf('-p');
+          if (pIdx >= 0 && pIdx + 1 < args.length) {
+            capturedPrompt = args[pIdx + 1];
+          }
+          // Mock LLM echoes back the masked tokens it received
+          return ProcessResult(
+            1,
+            0,
+            'Anomaly observed between IP_001 (MAC_001) and IP_002 in <local_path_01>.',
+            '',
+          );
+        },
+      );
+
+      final llmService = LlmProviderService(
+        tools: PacketAiTools(repository: repo),
+        storageService: storage,
+        cliService: mockCli,
+      );
+
+      expect(llmService.isPiiMaskingActive, isTrue);
+
+      final response = await llmService.sendMessage(
+        'Check traffic from 192.168.10.25 (aa:bb:cc:11:22:33) to 10.0.5.9 in /home/alice/site.pcap',
+      );
+
+      expect(capturedPrompt, isNotNull);
+      // Outbound CLI prompt must contain only masked tokens, never raw PII
+      expect(capturedPrompt, contains('IP_001'));
+      expect(capturedPrompt, contains('IP_002'));
+      expect(capturedPrompt, contains('MAC_001'));
+      expect(capturedPrompt, contains('<local_path_01>'));
+      expect(capturedPrompt, isNot(contains('192.168.10.25')));
+      expect(capturedPrompt, isNot(contains('10.0.5.9')));
+      expect(capturedPrompt, isNot(contains('aa:bb:cc:11:22:33')));
+      expect(capturedPrompt, isNot(contains('/home/alice/site.pcap')));
+
+      // Returned ChatMessage must restore the real identifiers locally
+      expect(
+        response.text,
+        contains(
+          'Anomaly observed between 192.168.10.25 (aa:bb:cc:11:22:33) and 10.0.5.9 in /home/alice/site.pcap.',
+        ),
+      );
+      expect(response.text, isNot(contains('IP_001')));
+      expect(response.text, isNot(contains('MAC_001')));
+
+      // clearHistory() must clear both history and sanitizer session
+      llmService.clearHistory();
+      expect(llmService.history, isEmpty);
+      expect(llmService.sanitizer.tokenToRealMap, isEmpty);
     });
   });
 }

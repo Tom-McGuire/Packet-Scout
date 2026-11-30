@@ -1,12 +1,12 @@
 # Embedded Local AI Options & Architecture Guide
 
-This guide details options, architectures, and implementation pathways for embedding a local Small Language Model (SLM) directly into **Packet Inspector** for completely offline, air-gapped environments (e.g., server rooms with no WAN access).
+This guide details options, architectures, and implementation pathways for embedding a local Small Language Model (SLM) directly into **Packet Scout** for completely offline, air-gapped environments (e.g., server rooms with no WAN access).
 
 ---
 
 ## 1. Multi-Tier AI Architecture
 
-Packet Inspector is designed around a multi-tier AI backend hierarchy configured in `LlmProviderService`:
+Packet Scout is designed around a multi-tier AI backend hierarchy configured in `LlmProviderService`:
 
 | Tier | Backend Mode | Execution Location | Dependencies | Primary Use Case |
 | :--- | :--- | :--- | :--- | :--- |
@@ -49,7 +49,7 @@ For CPU inference on laptops in field/server-room environments, models in the **
 
 ## 4. The "Hybrid" Architecture: Pairing Exact Engine with SLM
 
-Small language models should **not** be tasked with computing raw byte offsets or calculating millisecond delta distributions over thousands of packets. Instead, Packet Inspector uses a **two-phase hybrid pattern**:
+Small language models should **not** be tasked with computing raw byte offsets or calculating millisecond delta distributions over thousands of packets. Instead, Packet Scout uses a **two-phase hybrid pattern**:
 
 ```mermaid
 flowchart LR
@@ -68,7 +68,7 @@ flowchart LR
 
 ## 5. Storage & Delivery Strategy
 
-* **Core App Installer:** Ship Packet Inspector with the fast offline **Deterministic Engine** built in.
+* **Core App Installer:** Ship Packet Scout with the fast offline **Deterministic Engine** built in.
 * **On-Demand Model Download:** Add a button in the AI Assistant settings dialog:
   * *"Download Offline Packet Model (~1.1 GB)"*
   * Saves `qwen2.5-coder-1.5b-instruct-q4_k_m.gguf` to `getApplicationSupportDirectory()`.

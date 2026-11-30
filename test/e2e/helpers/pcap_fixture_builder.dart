@@ -1,7 +1,7 @@
 import 'dart:io';
 import 'dart:typed_data';
 
-import 'package:packet_inspector/data/services/diff/multi_capture_diff_engine.dart';
+import 'package:packet_scout/data/services/diff/multi_capture_diff_engine.dart';
 
 /// Ground-truth expectation for a single generated packet inside a binary capture.
 class BuiltPacketExpectation {

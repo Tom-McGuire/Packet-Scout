@@ -1,11 +1,11 @@
 import 'dart:io';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:packet_inspector/data/repositories/packet_repository.dart';
-import 'package:packet_inspector/data/services/storage/protocol_library_service.dart';
-import 'package:packet_inspector/domain/models/endpoint_rule.dart';
-import 'package:packet_inspector/ui/features/inspector/view_models/inspector_view_model.dart';
-import 'package:packet_inspector/ui/features/protocol_library/views/custom_library_dialog.dart';
+import 'package:packet_scout/data/repositories/packet_repository.dart';
+import 'package:packet_scout/data/services/storage/protocol_library_service.dart';
+import 'package:packet_scout/domain/models/endpoint_rule.dart';
+import 'package:packet_scout/ui/features/inspector/view_models/inspector_view_model.dart';
+import 'package:packet_scout/ui/features/protocol_library/views/custom_library_dialog.dart';
 
 void main() {
   late Directory tempDir;

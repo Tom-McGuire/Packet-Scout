@@ -1,6 +1,9 @@
+import 'dart:math' as math;
+
 import 'package:material_ui/material_ui.dart';
 import 'package:fl_chart/fl_chart.dart';
 import 'package:provider/provider.dart';
+import '../../../../domain/models/syslog_overlay_entry.dart';
 import '../view_models/inspector_view_model.dart';
 
 enum TimelineMetricMode {
@@ -26,6 +29,126 @@ class _TimelineSpikeScrubberState extends State<TimelineSpikeScrubber> {
     if (bucketCount <= 0 || width <= 0) return 0;
     final clamped = dx.clamp(0.0, width - 0.001);
     return ((clamped / width) * bucketCount).floor().clamp(0, bucketCount - 1);
+  }
+
+  Color _severityColor(SyslogOverlayEntry entry) {
+    if (entry.isErrorLevel) return Colors.redAccent;
+    if (entry.isWarningLevel) return Colors.amber;
+    return Colors.cyan;
+  }
+
+  Widget _buildOffsetButton({
+    required String label,
+    required VoidCallback onTap,
+    Color? color,
+  }) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(4),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
+        child: Text(
+          label,
+          style: TextStyle(
+            fontSize: 10,
+            fontWeight: FontWeight.w600,
+            color: color,
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildSyslogOffsetControls(BuildContext context, InspectorViewModel vm) {
+    final accent = Theme.of(context).colorScheme.primary;
+    return Container(
+      key: const Key('syslog_offset_controls'),
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+      decoration: BoxDecoration(
+        color: accent.withValues(alpha: 0.08),
+        borderRadius: BorderRadius.circular(6),
+        border: Border.all(color: accent.withValues(alpha: 0.3)),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Tooltip(
+            message: vm.showSyslogOverlay
+                ? 'Hide Syslog Overlay'
+                : 'Show Syslog Overlay',
+            child: InkWell(
+              onTap: vm.toggleSyslogOverlay,
+              borderRadius: BorderRadius.circular(4),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 2),
+                child: Icon(
+                  vm.showSyslogOverlay ? Icons.visibility : Icons.visibility_off,
+                  size: 13,
+                  color: accent,
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(width: 4),
+          Text(
+            'Syslog Offset:',
+            style: TextStyle(
+              fontSize: 10,
+              fontWeight: FontWeight.bold,
+              color: Theme.of(context).colorScheme.onSurface,
+            ),
+          ),
+          const SizedBox(width: 4),
+          _buildOffsetButton(
+            label: '-1s',
+            onTap: () => vm.nudgeSyslogOffsetMs(-1000),
+          ),
+          _buildOffsetButton(
+            label: '-100ms',
+            onTap: () => vm.nudgeSyslogOffsetMs(-100),
+          ),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+            margin: const EdgeInsets.symmetric(horizontal: 2),
+            decoration: BoxDecoration(
+              color: Theme.of(context).colorScheme.surface,
+              borderRadius: BorderRadius.circular(4),
+              border: Border.all(
+                color: Theme.of(context).dividerColor.withValues(alpha: 0.5),
+              ),
+            ),
+            child: Text(
+              vm.formattedSyslogOffset,
+              key: const Key('syslog_offset_value'),
+              style: const TextStyle(
+                fontSize: 10,
+                fontFamily: 'monospace',
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+          ),
+          _buildOffsetButton(
+            label: '+100ms',
+            onTap: () => vm.nudgeSyslogOffsetMs(100),
+          ),
+          _buildOffsetButton(
+            label: '+1s',
+            onTap: () => vm.nudgeSyslogOffsetMs(1000),
+          ),
+          const SizedBox(width: 2),
+          _buildOffsetButton(
+            label: 'Reset',
+            onTap: () => vm.setSyslogOffsetUs(0),
+            color: accent,
+          ),
+          _buildOffsetButton(
+            label: 'Clear',
+            onTap: vm.clearSyslogOverlay,
+            color: Colors.redAccent,
+          ),
+        ],
+      ),
+    );
   }
 
   @override
@@ -120,6 +243,11 @@ class _TimelineSpikeScrubberState extends State<TimelineSpikeScrubber> {
                   ),
                 ),
 
+                if (vm.hasSyslogOverlay) ...[
+                  const SizedBox(width: 12),
+                  _buildSyslogOffsetControls(context, vm),
+                ],
+
                 if (isZoomed) ...[
                   const SizedBox(width: 12),
                   ActionChip(
@@ -156,6 +284,63 @@ class _TimelineSpikeScrubberState extends State<TimelineSpikeScrubber> {
                     ? (((maxIdx - minIdx + 1) / buckets.length) * chartWidth)
                         .clamp(2.0, chartWidth - brushLeft)
                     : 0.0;
+
+                final captureStartUs = buckets.first.bucketStartUs;
+                final captureEndUs = buckets.last.bucketEndUs;
+                final captureDurationUs = captureEndUs - captureStartUs;
+                final visibleSyslogMarkers = <Widget>[];
+                if (vm.hasSyslogOverlay && vm.showSyslogOverlay && chartWidth > 0) {
+                  for (final entry in vm.syslogEntries) {
+                    final adjustedTs = entry.adjustedTimestampUs(vm.syslogOffsetUs);
+                    double? fraction;
+                    if (captureDurationUs > 0) {
+                      final f = (adjustedTs - captureStartUs) / captureDurationUs;
+                      if (f >= 0.0 && f <= 1.0) {
+                        fraction = f;
+                      }
+                    } else if (adjustedTs == captureStartUs) {
+                      fraction = 0.5;
+                    }
+                    if (fraction == null) continue;
+
+                    final markerColor = _severityColor(entry);
+                    final isSelected = vm.selectedSyslogEntry?.id == entry.id;
+                    final centerX = fraction * chartWidth;
+                    final left = (centerX - 3.0)
+                        .clamp(0.0, math.max(0.0, chartWidth - 6.0))
+                        .toDouble();
+
+                    visibleSyslogMarkers.add(
+                      Positioned(
+                        key: Key('syslog_timeline_marker_${entry.id}'),
+                        left: left,
+                        top: 0,
+                        bottom: 14,
+                        width: 6,
+                        child: Tooltip(
+                          message:
+                              '[${entry.severityLevel}] ${entry.displaySource}'
+                              '${entry.appName.isNotEmpty ? ' • ${entry.appName}' : ''}\n'
+                              '${entry.formattedTimeWithOffset(vm.syslogOffsetUs)}\n'
+                              '${entry.message}',
+                          child: GestureDetector(
+                            behavior: HitTestBehavior.opaque,
+                            onTap: () {
+                              vm.selectSyslogEntry(entry);
+                              vm.jumpToNearestPacketForSyslog(entry);
+                            },
+                            child: Center(
+                              child: Container(
+                                width: isSelected ? 3.0 : 2.0,
+                                color: markerColor.withValues(alpha: isSelected ? 1.0 : 0.85),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    );
+                  }
+                }
 
                 return Listener(
                   behavior: HitTestBehavior.translucent,
@@ -295,6 +480,7 @@ class _TimelineSpikeScrubberState extends State<TimelineSpikeScrubber> {
                           ],
                         ),
                       ),
+                      ...visibleSyslogMarkers,
                       if (hasBrush)
                         Positioned(
                           key: const Key('timeline_brush_overlay'),

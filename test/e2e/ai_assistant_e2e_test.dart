@@ -3,17 +3,17 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:packet_inspector/data/services/ai/ai_filter_references.dart';
-import 'package:packet_inspector/data/services/ai/llm_provider_service.dart';
-import 'package:packet_inspector/data/services/diff/multi_capture_diff_engine.dart';
-import 'package:packet_inspector/data/services/storage/ai_settings_storage_service.dart';
-import 'package:packet_inspector/data/services/storage/shared_device_database.dart';
-import 'package:packet_inspector/domain/models/custom_protocol_rule.dart';
-import 'package:packet_inspector/domain/models/endpoint_rule.dart';
-import 'package:packet_inspector/domain/models/packet_diff_record.dart';
-import 'package:packet_inspector/domain/models/packet_record.dart';
-import 'package:packet_inspector/ui/features/ai_assistant/views/ai_assistant_panel.dart';
-import 'package:packet_inspector/ui/features/inspector/view_models/inspector_view_model.dart';
+import 'package:packet_scout/data/services/ai/ai_filter_references.dart';
+import 'package:packet_scout/data/services/ai/llm_provider_service.dart';
+import 'package:packet_scout/data/services/diff/multi_capture_diff_engine.dart';
+import 'package:packet_scout/data/services/storage/ai_settings_storage_service.dart';
+import 'package:packet_scout/data/services/storage/shared_device_database.dart';
+import 'package:packet_scout/domain/models/custom_protocol_rule.dart';
+import 'package:packet_scout/domain/models/endpoint_rule.dart';
+import 'package:packet_scout/domain/models/packet_diff_record.dart';
+import 'package:packet_scout/domain/models/packet_record.dart';
+import 'package:packet_scout/ui/features/ai_assistant/views/ai_assistant_panel.dart';
+import 'package:packet_scout/ui/features/inspector/view_models/inspector_view_model.dart';
 import 'package:path/path.dart' as p;
 
 import 'helpers/e2e_test_harness.dart';
@@ -756,7 +756,8 @@ void main() {
             );
             expect(sentPrompt, contains('Total Packets:'));
             expect(sentPrompt, contains('Top 5 Talkers'));
-            expect(sentPrompt, contains('192.168.1.10'));
+            expect(sentPrompt, contains('IP_001'));
+            expect(sentPrompt, isNot(contains('192.168.1.10')));
             expect(reply.text, contains(harness.httpServer.geminiResponseText));
             expect(reply.toolResult?.widgetType, equals('top_talkers_chart'));
           });

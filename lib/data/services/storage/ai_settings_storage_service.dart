@@ -21,6 +21,11 @@ class AiSettings {
     this.agyModel = 'gemini-3.8-flash-low',
     this.claudeModel = 'haiku',
     this.codexModel = 'gpt-4o-mini',
+    this.maskPiiEnabled = true,
+    this.maskMacAddresses = true,
+    this.preserveMacOui = false,
+    this.maskIpAddresses = true,
+    this.maskFilePaths = true,
   });
 
   final LlmBackendMode backendMode;
@@ -34,6 +39,11 @@ class AiSettings {
   final String agyModel;
   final String claudeModel;
   final String codexModel;
+  final bool maskPiiEnabled;
+  final bool maskMacAddresses;
+  final bool preserveMacOui;
+  final bool maskIpAddresses;
+  final bool maskFilePaths;
 
   AiSettings copyWith({
     LlmBackendMode? backendMode,
@@ -47,6 +57,11 @@ class AiSettings {
     String? agyModel,
     String? claudeModel,
     String? codexModel,
+    bool? maskPiiEnabled,
+    bool? maskMacAddresses,
+    bool? preserveMacOui,
+    bool? maskIpAddresses,
+    bool? maskFilePaths,
   }) {
     return AiSettings(
       backendMode: backendMode ?? this.backendMode,
@@ -60,6 +75,11 @@ class AiSettings {
       agyModel: agyModel ?? this.agyModel,
       claudeModel: claudeModel ?? this.claudeModel,
       codexModel: codexModel ?? this.codexModel,
+      maskPiiEnabled: maskPiiEnabled ?? this.maskPiiEnabled,
+      maskMacAddresses: maskMacAddresses ?? this.maskMacAddresses,
+      preserveMacOui: preserveMacOui ?? this.preserveMacOui,
+      maskIpAddresses: maskIpAddresses ?? this.maskIpAddresses,
+      maskFilePaths: maskFilePaths ?? this.maskFilePaths,
     );
   }
 }
@@ -145,6 +165,11 @@ class AiSettingsStorageService {
       final agyModel = map['agy_model'] as String? ?? 'gemini-3.8-flash-low';
       final claudeModel = map['claude_model'] as String? ?? 'haiku';
       final codexModel = map['codex_model'] as String? ?? 'gpt-4o-mini';
+      final maskPiiEnabled = map['mask_pii_enabled'] as bool? ?? true;
+      final maskMacAddresses = map['mask_mac_addresses'] as bool? ?? true;
+      final preserveMacOui = map['preserve_mac_oui'] as bool? ?? false;
+      final maskIpAddresses = map['mask_ip_addresses'] as bool? ?? true;
+      final maskFilePaths = map['mask_file_paths'] as bool? ?? true;
 
       return AiSettings(
         backendMode: backendMode,
@@ -158,6 +183,11 @@ class AiSettingsStorageService {
         agyModel: agyModel,
         claudeModel: claudeModel,
         codexModel: codexModel,
+        maskPiiEnabled: maskPiiEnabled,
+        maskMacAddresses: maskMacAddresses,
+        preserveMacOui: preserveMacOui,
+        maskIpAddresses: maskIpAddresses,
+        maskFilePaths: maskFilePaths,
       );
     } catch (_) {
       return const AiSettings();
@@ -187,6 +217,11 @@ class AiSettingsStorageService {
         'agy_model': settings.agyModel,
         'claude_model': settings.claudeModel,
         'codex_model': settings.codexModel,
+        'mask_pii_enabled': settings.maskPiiEnabled,
+        'mask_mac_addresses': settings.maskMacAddresses,
+        'preserve_mac_oui': settings.preserveMacOui,
+        'mask_ip_addresses': settings.maskIpAddresses,
+        'mask_file_paths': settings.maskFilePaths,
       };
 
       file.writeAsStringSync(const JsonEncoder.withIndent('  ').convert(map));

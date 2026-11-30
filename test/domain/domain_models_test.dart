@@ -1,8 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:packet_inspector/domain/models/packet_record.dart';
-import 'package:packet_inspector/domain/models/custom_protocol_rule.dart';
-import 'package:packet_inspector/domain/models/baseline_profile.dart';
-import 'package:packet_inspector/domain/models/timeline_bucket.dart';
+import 'package:packet_scout/domain/models/packet_record.dart';
+import 'package:packet_scout/domain/models/custom_protocol_rule.dart';
+import 'package:packet_scout/domain/models/baseline_profile.dart';
+import 'package:packet_scout/domain/models/timeline_bucket.dart';
 
 void main() {
   group('PacketRecord Model Tests', () {

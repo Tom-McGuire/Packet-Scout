@@ -2,12 +2,12 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
-import 'package:packet_inspector/data/repositories/packet_repository.dart';
-import 'package:packet_inspector/ui/features/inspector/view_models/inspector_view_model.dart';
-import 'package:packet_inspector/ui/features/inspector/views/inspector_screen.dart';
-import 'package:packet_inspector/ui/features/inspector/views/flagged_packets_panel.dart';
-import 'package:packet_inspector/ui/features/inspector/views/packet_table_view.dart';
-import 'package:packet_inspector/domain/models/timeline_bucket.dart';
+import 'package:packet_scout/data/repositories/packet_repository.dart';
+import 'package:packet_scout/ui/features/inspector/view_models/inspector_view_model.dart';
+import 'package:packet_scout/ui/features/inspector/views/inspector_screen.dart';
+import 'package:packet_scout/ui/features/inspector/views/flagged_packets_panel.dart';
+import 'package:packet_scout/ui/features/inspector/views/packet_table_view.dart';
+import 'package:packet_scout/domain/models/timeline_bucket.dart';
 
 void main() {
   group('Flagged Packets & Navigation Features', () {

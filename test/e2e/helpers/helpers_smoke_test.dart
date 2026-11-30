@@ -3,12 +3,12 @@ import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:packet_inspector/data/services/ai/cli_llm_service.dart';
-import 'package:packet_inspector/data/services/ai/llm_provider_service.dart';
-import 'package:packet_inspector/data/services/diff/multi_capture_diff_engine.dart';
-import 'package:packet_inspector/data/services/export/csv_export_service.dart';
+import 'package:packet_scout/data/services/ai/cli_llm_service.dart';
+import 'package:packet_scout/data/services/ai/llm_provider_service.dart';
+import 'package:packet_scout/data/services/diff/multi_capture_diff_engine.dart';
+import 'package:packet_scout/data/services/export/csv_export_service.dart';
 import 'package:network_suite_shared/network_suite_shared.dart';
-import 'package:packet_inspector/domain/models/packet_diff_record.dart';
+import 'package:packet_scout/domain/models/packet_diff_record.dart';
 
 import 'e2e_test_harness.dart';
 import 'mock_llm_backends.dart';
@@ -258,7 +258,7 @@ void main() {
         showAiAssistant: true,
         includeCompareProvider: true,
       );
-      expect(find.text('Packet Inspector'), findsOneWidget);
+      expect(find.text('Packet Scout'), findsOneWidget);
       expect(find.text('AI Assistant'), findsOneWidget);
 
       final searchFields = find.byType(TextField);
@@ -274,15 +274,15 @@ void main() {
         showAiAssistant: true,
         includeCompareProvider: false,
       );
-      expect(find.text('Packet Inspector'), findsOneWidget);
+      expect(find.text('Packet Scout'), findsOneWidget);
     });
 
-    testWidgets('pumps PacketInspectorApp cleanly with in-memory SharedDeviceDatabase', (
+    testWidgets('pumps PacketScoutApp cleanly with in-memory SharedDeviceDatabase', (
       WidgetTester tester,
     ) async {
       final harness = E2eTestHarness.create();
-      await harness.pumpPacketInspectorApp(tester);
-      expect(find.text('Packet Inspector'), findsOneWidget);
+      await harness.pumpPacketScoutApp(tester);
+      expect(find.text('Packet Scout'), findsOneWidget);
     });
   });
 }

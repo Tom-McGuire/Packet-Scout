@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'dart:convert';
 import 'dart:typed_data';
@@ -25,10 +26,14 @@ class InspectorScreen extends StatefulWidget {
     super.key,
     this.aiPanelSlot,
     bool? showAiAssistant,
+    this.initialPcapPath,
+    this.incomingPcapStream,
   }) : showAiAssistant = showAiAssistant ?? (aiPanelSlot != null && FeatureFlags.enableAiAssistant);
 
   final Widget? aiPanelSlot;
   final bool showAiAssistant;
+  final String? initialPcapPath;
+  final Stream<String>? incomingPcapStream;
 
   @override
   State<InspectorScreen> createState() => _InspectorScreenState();
@@ -36,12 +41,88 @@ class InspectorScreen extends StatefulWidget {
 
 class _InspectorScreenState extends State<InspectorScreen> {
   double _bottomPanelHeight = 280.0;
+  StreamSubscription<String>? _incomingPcapSub;
+  String? _cliOpenError;
 
   final GlobalKey _zone2And3Key = GlobalKey();
   final GlobalKey _timelineKey = GlobalKey();
   final GlobalKey _filterBarKey = GlobalKey();
   final GlobalKey _packetTableKey = GlobalKey();
   final GlobalKey _hexInspectorKey = GlobalKey();
+
+  @override
+  void initState() {
+    super.initState();
+    _incomingPcapSub = widget.incomingPcapStream?.listen(_openPcapFromPath);
+    final initialPath = widget.initialPcapPath;
+    if (initialPath != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        _openPcapFromPath(initialPath);
+      });
+    }
+  }
+
+  @override
+  void didUpdateWidget(covariant InspectorScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.incomingPcapStream != oldWidget.incomingPcapStream) {
+      _incomingPcapSub?.cancel();
+      _incomingPcapSub = widget.incomingPcapStream?.listen(_openPcapFromPath);
+    }
+  }
+
+  @override
+  void dispose() {
+    _incomingPcapSub?.cancel();
+    super.dispose();
+  }
+
+  void _openPcapFromPath(String rawPath) {
+    if (!mounted) return;
+
+    final trimmed = rawPath.trim();
+    if (trimmed.isEmpty) {
+      setState(() {
+        _cliOpenError = 'Cannot open capture: file path is empty.';
+      });
+      return;
+    }
+
+    final file = File(trimmed);
+    if (!file.existsSync()) {
+      setState(() {
+        _cliOpenError = 'Cannot open "$trimmed": file does not exist.';
+      });
+      return;
+    }
+
+    final vm = context.read<InspectorViewModel>();
+    final compareVm = Provider.of<CaptureCompareViewModel?>(context, listen: false);
+
+    try {
+      if (compareVm != null && compareVm.isCompareMode) {
+        compareVm.exitCompareMode();
+      }
+      vm.loadFile(file);
+      if (mounted && _cliOpenError != null) {
+        setState(() {
+          _cliOpenError = null;
+        });
+      }
+    } catch (e) {
+      final reason = switch (e) {
+        FormatException fe => fe.message,
+        FileSystemException fse => fse.osError?.message ?? fse.message,
+        _ => e.toString(),
+      };
+      if (mounted) {
+        setState(() {
+          _cliOpenError = 'Failed to open "$trimmed": $reason';
+        });
+      }
+    }
+  }
 
   void _ensureFirstPacketSelected(InspectorViewModel vm) {
     if (vm.selectedPacket == null && vm.packets.isNotEmpty) {
@@ -111,97 +192,149 @@ class _InspectorScreenState extends State<InspectorScreen> {
             }
           },
         ),
-        body: Row(
+        body: Column(
           children: [
-            // Main Workspace
+            if (_cliOpenError != null)
+              _buildCliErrorBanner(context, _cliOpenError!),
             Expanded(
-              flex: 3,
-              child: isCompareMode
-                  ? Column(
-                      children: [
-                        const CompareSummaryBar(),
-                        const DiffTimelineScrubber(),
-                        Expanded(
-                          child: Column(
+              child: Row(
+                children: [
+                  // Main Workspace
+                  Expanded(
+                    flex: 3,
+                    child: isCompareMode
+                        ? Column(
                             children: [
-                              const Expanded(child: DiffPacketTable()),
-                              _buildResizeDivider(context),
-                              SizedBox(
-                                height: _bottomPanelHeight,
-                                child: const HexDiffInspector(),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    )
-                  : Column(
-                      children: [
-                        // Top Dual-Mode Filter Bar
-                        KeyedSubtree(
-                          key: _filterBarKey,
-                          child: const DualModeFilterBar(),
-                        ),
-
-                        // Synchronized Delta-Time Spike Scrubber
-                        KeyedSubtree(
-                          key: _timelineKey,
-                          child: const TimelineSpikeScrubber(),
-                        ),
-
-                        // When capture loaded: Split between Packet Table & Resizable Bottom Panel.
-                        // When empty: Full workspace for Packet Table empty state.
-                        Expanded(
-                          child: vm.loadedFileName != null
-                              ? Column(
+                              const CompareSummaryBar(),
+                              const DiffTimelineScrubber(),
+                              Expanded(
+                                child: Column(
                                   children: [
-                                    Expanded(
-                                      child: KeyedSubtree(
-                                        key: _packetTableKey,
-                                        child: const PacketTableView(),
-                                      ),
-                                    ),
+                                    const Expanded(child: DiffPacketTable()),
                                     _buildResizeDivider(context),
-                                    // Adjustable bottom section: Left half Hex Inspector, Right half Flagged Packets
                                     SizedBox(
                                       height: _bottomPanelHeight,
-                                      child: Row(
-                                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                                      child: const HexDiffInspector(),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          )
+                        : Column(
+                            children: [
+                              // Top Dual-Mode Filter Bar
+                              KeyedSubtree(
+                                key: _filterBarKey,
+                                child: const DualModeFilterBar(),
+                              ),
+
+                              // Synchronized Delta-Time Spike Scrubber
+                              KeyedSubtree(
+                                key: _timelineKey,
+                                child: const TimelineSpikeScrubber(),
+                              ),
+
+                              // When capture loaded: Split between Packet Table & Resizable Bottom Panel.
+                              // When empty: Full workspace for Packet Table empty state.
+                              Expanded(
+                                child: vm.loadedFileName != null
+                                    ? Column(
                                         children: [
                                           Expanded(
                                             child: KeyedSubtree(
-                                              key: _hexInspectorKey,
-                                              child: const HexByteInspector(),
+                                              key: _packetTableKey,
+                                              child: const PacketTableView(),
                                             ),
                                           ),
-                                          const VerticalDivider(width: 1),
-                                          const Expanded(
-                                            child: FlaggedPacketsPanel(),
+                                          _buildResizeDivider(context),
+                                          // Adjustable bottom section: Left half Hex Inspector, Right half Flagged Packets
+                                          SizedBox(
+                                            height: _bottomPanelHeight,
+                                            child: Row(
+                                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                                              children: [
+                                                Expanded(
+                                                  child: KeyedSubtree(
+                                                    key: _hexInspectorKey,
+                                                    child: const HexByteInspector(),
+                                                  ),
+                                                ),
+                                                const VerticalDivider(width: 1),
+                                                const Expanded(
+                                                  child: FlaggedPacketsPanel(),
+                                                ),
+                                              ],
+                                            ),
                                           ),
                                         ],
+                                      )
+                                    : KeyedSubtree(
+                                        key: _packetTableKey,
+                                        child: const PacketTableView(),
                                       ),
-                                    ),
-                                  ],
-                                )
-                              : KeyedSubtree(
-                                  key: _packetTableKey,
-                                  child: const PacketTableView(),
-                                ),
-                        ),
-                      ],
-                    ),
-            ),
+                              ),
+                            ],
+                          ),
+                  ),
 
-            // AI Assistant Panel
-            if (widget.showAiAssistant && vm.isAiPanelOpen && widget.aiPanelSlot != null) ...[
-              const VerticalDivider(width: 1),
-              SizedBox(
-                width: 380,
-                child: widget.aiPanelSlot!,
+                  // AI Assistant Panel
+                  if (widget.showAiAssistant && vm.isAiPanelOpen && widget.aiPanelSlot != null) ...[
+                    const VerticalDivider(width: 1),
+                    SizedBox(
+                      width: 380,
+                      child: widget.aiPanelSlot!,
+                    ),
+                  ],
+                ],
               ),
-            ],
+            ),
           ],
         ),
+      ),
+    );
+  }
+
+  Widget _buildCliErrorBanner(BuildContext context, String message) {
+    return Container(
+      key: const Key('cli_open_error_banner'),
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+      decoration: BoxDecoration(
+        color: AppTheme.error.withValues(alpha: 0.14),
+        border: Border(
+          bottom: BorderSide(color: AppTheme.error.withValues(alpha: 0.45)),
+        ),
+      ),
+      child: Row(
+        children: [
+          Icon(Icons.error_outline, size: 18, color: AppTheme.error),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              message,
+              style: TextStyle(
+                fontSize: 12,
+                color: AppTheme.textPrimary,
+                fontWeight: FontWeight.w500,
+              ),
+            ),
+          ),
+          IconButton(
+            key: const Key('cli_open_error_dismiss'),
+            icon: const Icon(Icons.close, size: 16),
+            color: AppTheme.textSecondary,
+            tooltip: 'Dismiss',
+            visualDensity: VisualDensity.compact,
+            padding: EdgeInsets.zero,
+            constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
+            onPressed: () {
+              setState(() {
+                _cliOpenError = null;
+              });
+            },
+          ),
+        ],
       ),
     );
   }

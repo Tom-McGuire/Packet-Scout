@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:packet_inspector/domain/models/packet_record.dart';
-import 'package:packet_inspector/data/services/database/packet_database_service.dart';
-import 'package:packet_inspector/data/services/export/csv_export_service.dart';
+import 'package:packet_scout/domain/models/packet_record.dart';
+import 'package:packet_scout/data/services/database/packet_database_service.dart';
+import 'package:packet_scout/data/services/export/csv_export_service.dart';
 
 void main() {
   group('CsvExportService Tests', () {

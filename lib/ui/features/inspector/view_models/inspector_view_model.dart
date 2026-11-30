@@ -5,9 +5,11 @@ import '../../../../domain/models/packet_record.dart';
 import '../../../../domain/models/custom_protocol_rule.dart';
 import '../../../../domain/models/endpoint_rule.dart';
 import '../../../../domain/models/baseline_profile.dart';
+import '../../../../domain/models/syslog_overlay_entry.dart';
 import '../../../../domain/models/timeline_bucket.dart';
 import '../../../../data/repositories/packet_repository.dart';
 import '../../../../data/services/export/csv_export_service.dart';
+import '../../../../data/services/import/syslog_overlay_import_service.dart';
 import '../../../../data/services/storage/ai_settings_storage_service.dart';
 import '../../../../data/services/ai/llm_provider_service.dart';
 import '../../../../data/services/ai/packet_ai_tools.dart';
@@ -93,7 +95,29 @@ class InspectorViewModel extends ChangeNotifier {
   final Map<int, PacketRecord> _flaggedPackets = {};
   int? _requestScrollToPacketNo;
 
+  List<SyslogOverlayEntry> _syslogEntries = [];
+  String? _syslogFileName;
+  int _syslogOffsetUs = 0;
+  SyslogOverlayEntry? _selectedSyslogEntry;
+  bool _showSyslogOverlay = true;
+
   // Getters
+  List<SyslogOverlayEntry> get syslogEntries => _syslogEntries;
+  String? get syslogFileName => _syslogFileName;
+  int get syslogOffsetUs => _syslogOffsetUs;
+  SyslogOverlayEntry? get selectedSyslogEntry => _selectedSyslogEntry;
+  bool get showSyslogOverlay => _showSyslogOverlay;
+  bool get hasSyslogOverlay => _syslogEntries.isNotEmpty;
+
+  String get formattedSyslogOffset {
+    if (_syslogOffsetUs == 0) return '0 ms';
+    final sign = _syslogOffsetUs > 0 ? '+' : '-';
+    final absUs = _syslogOffsetUs.abs();
+    if (absUs >= 1000000) {
+      return '$sign${(absUs / 1000000.0).toStringAsFixed(2)} s';
+    }
+    return '$sign${(absUs / 1000.0).round()} ms';
+  }
   List<PacketRecord> get flaggedPackets =>
       _flaggedPackets.values.toList()..sort((a, b) => a.timestampUs.compareTo(b.timestampUs));
   int get flaggedPacketCount => _flaggedPackets.length;
@@ -272,6 +296,11 @@ class InspectorViewModel extends ChangeNotifier {
     _repository.clearCapture();
     _flaggedPackets.clear();
     _requestScrollToPacketNo = null;
+    _syslogEntries = [];
+    _syslogFileName = null;
+    _syslogOffsetUs = 0;
+    _selectedSyslogEntry = null;
+    _showSyslogOverlay = true;
     _resetFilters();
     _refreshState();
     notifyListeners();
@@ -598,6 +627,80 @@ class InspectorViewModel extends ChangeNotifier {
     selectPacket(packet);
     _requestScrollToPacketNo = packet.packetNo;
     notifyListeners();
+  }
+
+  // ---------------------------------------------------------------------------
+  // Syslog Overlay & Timeline Correlation
+  // ---------------------------------------------------------------------------
+
+  int importSyslogContent(String content, {String? fileName}) {
+    final parsed = SyslogOverlayImportService.parseContent(content);
+    if (parsed.isEmpty) return 0;
+    importSyslogEntries(parsed, fileName: fileName);
+    return parsed.length;
+  }
+
+  void importSyslogEntries(List<SyslogOverlayEntry> entries, {String? fileName}) {
+    final sorted = List<SyslogOverlayEntry>.from(entries)
+      ..sort((a, b) => a.timestampUs.compareTo(b.timestampUs));
+    _syslogEntries = sorted;
+    _syslogFileName = fileName;
+    _syslogOffsetUs = 0;
+    _selectedSyslogEntry = null;
+    _showSyslogOverlay = true;
+    notifyListeners();
+  }
+
+  void setSyslogOffsetUs(int offsetUs) {
+    if (_syslogOffsetUs == offsetUs) return;
+    _syslogOffsetUs = offsetUs;
+    notifyListeners();
+  }
+
+  void nudgeSyslogOffsetMs(int deltaMs) {
+    setSyslogOffsetUs(_syslogOffsetUs + deltaMs * 1000);
+  }
+
+  void alignSyslogToSelectedPacket(SyslogOverlayEntry entry) {
+    final selected = _selectedPacket;
+    if (selected == null) return;
+    _syslogOffsetUs = selected.timestampUs - entry.timestampUs;
+    notifyListeners();
+  }
+
+  void selectSyslogEntry(SyslogOverlayEntry? entry) {
+    _selectedSyslogEntry = entry;
+    notifyListeners();
+  }
+
+  void toggleSyslogOverlay() {
+    _showSyslogOverlay = !_showSyslogOverlay;
+    notifyListeners();
+  }
+
+  void clearSyslogOverlay() {
+    _syslogEntries = [];
+    _syslogFileName = null;
+    _syslogOffsetUs = 0;
+    _selectedSyslogEntry = null;
+    _showSyslogOverlay = true;
+    notifyListeners();
+  }
+
+  void jumpToNearestPacketForSyslog(SyslogOverlayEntry entry) {
+    if (_packets.isEmpty) return;
+    final targetUs = entry.timestampUs + _syslogOffsetUs;
+    PacketRecord nearest = _packets.first;
+    int bestDiff = (nearest.timestampUs - targetUs).abs();
+    for (var i = 1; i < _packets.length; i++) {
+      final candidate = _packets[i];
+      final diff = (candidate.timestampUs - targetUs).abs();
+      if (diff < bestDiff) {
+        bestDiff = diff;
+        nearest = candidate;
+      }
+    }
+    jumpToPacket(nearest);
   }
 
   void selectNextPacket() {

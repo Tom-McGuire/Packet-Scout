@@ -7,6 +7,7 @@ import 'package:file_picker/file_picker.dart';
 import '../../../../domain/models/packet_record.dart';
 import '../../../../domain/models/custom_protocol_rule.dart';
 import '../../../../domain/models/endpoint_rule.dart';
+import '../../../../domain/models/syslog_overlay_entry.dart';
 import '../view_models/inspector_view_model.dart';
 import '../../protocol_library/views/add_protocol_dialog.dart';
 import '../../protocol_library/views/add_endpoint_dialog.dart';
@@ -28,6 +29,28 @@ enum PacketTableColumn {
   final String sortKey;
   final double defaultWidth;
   final double minWidth;
+}
+
+sealed class _TableRowItem {
+  const _TableRowItem();
+  int get sortTimestampUs;
+}
+
+class _PacketRowItem extends _TableRowItem {
+  const _PacketRowItem(this.packet);
+  final PacketRecord packet;
+
+  @override
+  int get sortTimestampUs => packet.timestampUs;
+}
+
+class _SyslogRowItem extends _TableRowItem {
+  const _SyslogRowItem(this.entry, this.adjustedTimestampUs);
+  final SyslogOverlayEntry entry;
+  final int adjustedTimestampUs;
+
+  @override
+  int get sortTimestampUs => adjustedTimestampUs;
 }
 
 class PacketTableView extends StatefulWidget {
@@ -64,10 +87,75 @@ class _PacketTableViewState extends State<PacketTableView> {
     }
   }
 
-  void _ensureSelectedPacketVisible(InspectorViewModel vm) {
+  List<_TableRowItem> _buildTableRows(InspectorViewModel vm) {
+    final packets = vm.packets;
+    if (!vm.hasSyslogOverlay || !vm.showSyslogOverlay) {
+      return [for (final p in packets) _PacketRowItem(p)];
+    }
+
+    final offsetUs = vm.syslogOffsetUs;
+    final startUs = vm.timeWindowStartUs;
+    final endUs = vm.timeWindowEndUs;
+
+    final filteredSyslogs = <_SyslogRowItem>[];
+    for (final entry in vm.syslogEntries) {
+      final adjusted = entry.adjustedTimestampUs(offsetUs);
+      if (startUs != null && adjusted < startUs) continue;
+      if (endUs != null && adjusted > endUs) continue;
+      filteredSyslogs.add(_SyslogRowItem(entry, adjusted));
+    }
+
+    if (filteredSyslogs.isEmpty) {
+      return [for (final p in packets) _PacketRowItem(p)];
+    }
+
+    final isTimeOrdered =
+        vm.sortColumn == 'packet_no' || vm.sortColumn == 'timestamp_us';
+    if (!isTimeOrdered) {
+      return [
+        for (final p in packets) _PacketRowItem(p),
+        ...filteredSyslogs,
+      ];
+    }
+
+    final ascending = vm.sortAscending;
+    if (!ascending) {
+      filteredSyslogs.sort(
+        (a, b) => b.adjustedTimestampUs.compareTo(a.adjustedTimestampUs),
+      );
+    }
+
+    final merged = <_TableRowItem>[];
+    var pIdx = 0;
+    var sIdx = 0;
+    while (pIdx < packets.length && sIdx < filteredSyslogs.length) {
+      final pTs = packets[pIdx].timestampUs;
+      final sTs = filteredSyslogs[sIdx].adjustedTimestampUs;
+      final takePacket = ascending ? (pTs <= sTs) : (pTs >= sTs);
+      if (takePacket) {
+        merged.add(_PacketRowItem(packets[pIdx++]));
+      } else {
+        merged.add(filteredSyslogs[sIdx++]);
+      }
+    }
+    while (pIdx < packets.length) {
+      merged.add(_PacketRowItem(packets[pIdx++]));
+    }
+    while (sIdx < filteredSyslogs.length) {
+      merged.add(filteredSyslogs[sIdx++]);
+    }
+    return merged;
+  }
+
+  void _ensureSelectedPacketVisible(
+    InspectorViewModel vm,
+    List<_TableRowItem> rows,
+  ) {
     final selected = vm.selectedPacket;
     if (selected == null || !_verticalScrollController.hasClients) return;
-    final index = vm.packets.indexWhere((p) => p.packetNo == selected.packetNo);
+    final index = rows.indexWhere(
+      (r) => r is _PacketRowItem && r.packet.packetNo == selected.packetNo,
+    );
     if (index == -1) return;
 
     const double rowHeight = 35.0;
@@ -176,12 +264,18 @@ class _PacketTableViewState extends State<PacketTableView> {
       );
     }
 
-    // Handle jump-to-packet request (e.g., from Flagged Packets panel)
+    final rows = _buildTableRows(vm);
+    final visibleSyslogCount = rows.length - packets.length;
+
+    // Handle jump-to-packet request (e.g., from Flagged Packets panel or Syslog Overlay)
     final requestedNo = vm.requestScrollToPacketNo;
     if (requestedNo != null) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted) return;
-        final index = vm.packets.indexWhere((p) => p.packetNo == requestedNo);
+        final currentRows = _buildTableRows(vm);
+        final index = currentRows.indexWhere(
+          (r) => r is _PacketRowItem && r.packet.packetNo == requestedNo,
+        );
         if (index != -1 && _verticalScrollController.hasClients) {
           const double rowHeight = 35.0;
           final target = (index * rowHeight).clamp(
@@ -206,11 +300,11 @@ class _PacketTableViewState extends State<PacketTableView> {
         if (event is KeyDownEvent || event is KeyRepeatEvent) {
           if (event.logicalKey == LogicalKeyboardKey.arrowDown) {
             vm.selectNextPacket();
-            _ensureSelectedPacketVisible(vm);
+            _ensureSelectedPacketVisible(vm, rows);
             return KeyEventResult.handled;
           } else if (event.logicalKey == LogicalKeyboardKey.arrowUp) {
             vm.selectPreviousPacket();
-            _ensureSelectedPacketVisible(vm);
+            _ensureSelectedPacketVisible(vm, rows);
             return KeyEventResult.handled;
           }
         }
@@ -255,13 +349,13 @@ class _PacketTableViewState extends State<PacketTableView> {
                         Expanded(
                           child: ListView.separated(
                             controller: _verticalScrollController,
-                            itemCount: packets.length + (vm.hasMorePackets ? 1 : 0),
+                            itemCount: rows.length + (vm.hasMorePackets ? 1 : 0),
                             separatorBuilder: (_, index) {
-                              if (index >= packets.length) return const SizedBox.shrink();
+                              if (index >= rows.length) return const SizedBox.shrink();
                               return const Divider(height: 1, indent: 8, endIndent: 8);
                             },
                             itemBuilder: (context, index) {
-                              if (index == packets.length) {
+                              if (index == rows.length) {
                                 return Container(
                                   padding: const EdgeInsets.symmetric(vertical: 14),
                                   alignment: Alignment.center,
@@ -282,13 +376,23 @@ class _PacketTableViewState extends State<PacketTableView> {
                                   ),
                                 );
                               }
-                              final packet = packets[index];
-                              return _buildRow(context, vm, packet, effectiveWidths);
+                              final row = rows[index];
+                              return switch (row) {
+                                _PacketRowItem(:final packet) =>
+                                  _buildRow(context, vm, packet, effectiveWidths),
+                                _SyslogRowItem(:final entry) =>
+                                  _buildSyslogRow(context, vm, entry),
+                              };
                             },
                           ),
                         ),
                         const Divider(height: 1),
-                        _buildStatusBar(context, vm, packets.length),
+                        _buildStatusBar(
+                          context,
+                          vm,
+                          packets.length,
+                          visibleSyslogCount: visibleSyslogCount,
+                        ),
                       ],
                     ),
                   ),
@@ -301,7 +405,12 @@ class _PacketTableViewState extends State<PacketTableView> {
     );
   }
 
-  Widget _buildStatusBar(BuildContext context, InspectorViewModel vm, int loadedCount) {
+  Widget _buildStatusBar(
+    BuildContext context,
+    InspectorViewModel vm,
+    int loadedCount, {
+    int visibleSyslogCount = 0,
+  }) {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 5),
       color: Theme.of(context).colorScheme.surfaceContainerHighest.withValues(alpha: 0.5),
@@ -315,6 +424,17 @@ class _PacketTableViewState extends State<PacketTableView> {
                 : 'Showing $loadedCount of ${vm.totalPacketCount} packets',
             style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600),
           ),
+          if (visibleSyslogCount > 0) ...[
+            const SizedBox(width: 8),
+            Text(
+              '• +$visibleSyslogCount syslog entries',
+              style: TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.w600,
+                color: Theme.of(context).colorScheme.primary,
+              ),
+            ),
+          ],
           if (vm.hasMorePackets) ...[
             const SizedBox(width: 8),
             const Text(
@@ -434,6 +554,236 @@ class _PacketTableViewState extends State<PacketTableView> {
                   color: Theme.of(context).dividerColor.withValues(alpha: 0.6),
                 ),
               ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Color _syslogSeverityColor(SyslogOverlayEntry entry) {
+    if (entry.isErrorLevel) return Colors.redAccent;
+    if (entry.isWarningLevel) return Colors.amber;
+    return Colors.cyan;
+  }
+
+  Widget _buildSyslogRow(
+    BuildContext context,
+    InspectorViewModel vm,
+    SyslogOverlayEntry entry,
+  ) {
+    final color = _syslogSeverityColor(entry);
+    final isSelected = vm.selectedSyslogEntry?.id == entry.id;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final fg = entry.isErrorLevel
+        ? (isDark ? Colors.red.shade200 : Colors.red.shade900)
+        : (entry.isWarningLevel
+            ? (isDark ? Colors.amber.shade200 : Colors.amber.shade900)
+            : (isDark ? Colors.cyan.shade200 : Colors.cyan.shade900));
+
+    final formattedTime = entry.formattedTimeWithOffset(vm.syslogOffsetUs);
+    final source = entry.displaySource.isNotEmpty ? entry.displaySource : 'unknown';
+    final appPart = entry.appName.isNotEmpty ? ' • ${entry.appName}' : '';
+    final lineText =
+        '[SYSLOG] $formattedTime • ${entry.severityLevel} • $source$appPart: ${entry.message}';
+
+    return InkWell(
+      key: Key('syslog_table_row_${entry.id}'),
+      onTap: () {
+        vm.selectSyslogEntry(entry);
+        _showSyslogDetailDialog(context, vm, entry);
+      },
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+        decoration: BoxDecoration(
+          color: color.withValues(alpha: isSelected ? 0.24 : 0.11),
+          border: Border(
+            left: BorderSide(color: color, width: 3.5),
+          ),
+        ),
+        child: Row(
+          children: [
+            Icon(Icons.article_outlined, size: 14, color: color),
+            const SizedBox(width: 6),
+            Expanded(
+              child: Text(
+                lineText,
+                style: TextStyle(
+                  fontSize: 11,
+                  fontFamily: 'monospace',
+                  fontWeight: FontWeight.w600,
+                  color: fg,
+                ),
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  void _showSyslogDetailDialog(
+    BuildContext context,
+    InspectorViewModel vm,
+    SyslogOverlayEntry entry,
+  ) {
+    final color = _syslogSeverityColor(entry);
+    final hasSelectedPacket = vm.selectedPacket != null;
+
+    showDialog<void>(
+      context: context,
+      builder: (ctx) {
+        return AlertDialog(
+          title: Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                decoration: BoxDecoration(
+                  color: color.withValues(alpha: 0.2),
+                  borderRadius: BorderRadius.circular(4),
+                  border: Border.all(color: color),
+                ),
+                child: Text(
+                  entry.severityLevel,
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.bold,
+                    color: color,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  'Syslog Event • ${entry.displaySource.isNotEmpty ? entry.displaySource : entry.id}',
+                  style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+            ],
+          ),
+          content: SizedBox(
+            width: 560,
+            child: SingleChildScrollView(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  _buildDetailMetaRow('Original Time', entry.formattedTimeWithOffset(0)),
+                  _buildDetailMetaRow(
+                    'Adjusted Time',
+                    '${entry.formattedTimeWithOffset(vm.syslogOffsetUs)} (offset: ${vm.formattedSyslogOffset})',
+                  ),
+                  if (entry.facility.isNotEmpty)
+                    _buildDetailMetaRow('Facility', entry.facility),
+                  if (entry.remoteIp.isNotEmpty)
+                    _buildDetailMetaRow('Remote IP', entry.remoteIp),
+                  if (entry.deviceName.isNotEmpty)
+                    _buildDetailMetaRow('Device Name', entry.deviceName),
+                  if (entry.hostname.isNotEmpty)
+                    _buildDetailMetaRow('Hostname', entry.hostname),
+                  if (entry.appName.isNotEmpty || entry.procId.isNotEmpty)
+                    _buildDetailMetaRow(
+                      'App / PID',
+                      '${entry.appName}${entry.procId.isNotEmpty ? ' [${entry.procId}]' : ''}',
+                    ),
+                  const SizedBox(height: 12),
+                  const Text(
+                    'Message',
+                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
+                  ),
+                  const SizedBox(height: 4),
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(10),
+                    decoration: BoxDecoration(
+                      color: Theme.of(ctx).colorScheme.surfaceContainerHighest.withValues(alpha: 0.4),
+                      borderRadius: BorderRadius.circular(6),
+                      border: Border.all(color: Theme.of(ctx).dividerColor),
+                    ),
+                    child: SelectableText(
+                      entry.message.isNotEmpty ? entry.message : '(empty)',
+                      style: const TextStyle(fontSize: 12, fontFamily: 'monospace'),
+                    ),
+                  ),
+                  if (entry.rawPayload.isNotEmpty) ...[
+                    const SizedBox(height: 12),
+                    const Text(
+                      'Raw Payload',
+                      style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
+                    ),
+                    const SizedBox(height: 4),
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.all(10),
+                      decoration: BoxDecoration(
+                        color: Theme.of(ctx).colorScheme.surfaceContainerHighest.withValues(alpha: 0.25),
+                        borderRadius: BorderRadius.circular(6),
+                        border: Border.all(color: Theme.of(ctx).dividerColor),
+                      ),
+                      child: SelectableText(
+                        entry.rawPayload,
+                        style: const TextStyle(fontSize: 11, fontFamily: 'monospace'),
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ),
+          actions: [
+            OutlinedButton.icon(
+              icon: const Icon(Icons.my_location, size: 15),
+              label: const Text('Jump to Nearest Packet'),
+              onPressed: vm.packets.isEmpty
+                  ? null
+                  : () {
+                      Navigator.of(ctx).pop();
+                      vm.jumpToNearestPacketForSyslog(entry);
+                    },
+            ),
+            FilledButton.tonalIcon(
+              icon: const Icon(Icons.sync, size: 15),
+              label: const Text('Align Clock to Selected Packet'),
+              onPressed: hasSelectedPacket
+                  ? () {
+                      vm.alignSyslogToSelectedPacket(entry);
+                      Navigator.of(ctx).pop();
+                    }
+                  : null,
+            ),
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop(),
+              child: const Text('Close'),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  Widget _buildDetailMetaRow(String label, String value) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 2),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SizedBox(
+            width: 110,
+            child: Text(
+              '$label:',
+              style: const TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.bold,
+                color: Colors.grey,
+              ),
+            ),
+          ),
+          Expanded(
+            child: SelectableText(
+              value,
+              style: const TextStyle(fontSize: 11, fontFamily: 'monospace'),
             ),
           ),
         ],

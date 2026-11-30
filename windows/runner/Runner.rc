@@ -89,13 +89,13 @@ BEGIN
     BEGIN
         BLOCK "040904e4"
         BEGIN
-            VALUE "CompanyName", "com.example" "\0"
-            VALUE "FileDescription", "packet_inspector" "\0"
+            VALUE "CompanyName", "com.tommcguire" "\0"
+            VALUE "FileDescription", "Packet Scout" "\0"
             VALUE "FileVersion", VERSION_AS_STRING "\0"
-            VALUE "InternalName", "packet_inspector" "\0"
-            VALUE "LegalCopyright", "Copyright (C) 2026 com.example. All rights reserved." "\0"
-            VALUE "OriginalFilename", "packet_inspector.exe" "\0"
-            VALUE "ProductName", "packet_inspector" "\0"
+            VALUE "InternalName", "packet_scout" "\0"
+            VALUE "LegalCopyright", "Copyright (C) 2026 Tom McGuire. All rights reserved." "\0"
+            VALUE "OriginalFilename", "packet_scout.exe" "\0"
+            VALUE "ProductName", "Packet Scout" "\0"
             VALUE "ProductVersion", VERSION_AS_STRING "\0"
         END
     END

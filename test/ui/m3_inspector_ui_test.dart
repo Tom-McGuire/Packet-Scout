@@ -3,16 +3,16 @@ import 'dart:typed_data';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
-import 'package:packet_inspector/data/repositories/packet_repository.dart';
-import 'package:packet_inspector/data/services/database/packet_database_service.dart';
-import 'package:packet_inspector/data/services/storage/protocol_library_service.dart';
-import 'package:packet_inspector/domain/models/custom_protocol_rule.dart';
-import 'package:packet_inspector/domain/models/packet_record.dart';
-import 'package:packet_inspector/ui/features/inspector/view_models/inspector_view_model.dart';
-import 'package:packet_inspector/ui/features/inspector/views/dual_mode_filter_bar.dart';
-import 'package:packet_inspector/ui/features/inspector/views/packet_table_view.dart';
-import 'package:packet_inspector/ui/features/inspector/views/timeline_spike_scrubber.dart';
-import 'package:packet_inspector/ui/features/protocol_library/views/add_protocol_dialog.dart';
+import 'package:packet_scout/data/repositories/packet_repository.dart';
+import 'package:packet_scout/data/services/database/packet_database_service.dart';
+import 'package:packet_scout/data/services/storage/protocol_library_service.dart';
+import 'package:packet_scout/domain/models/custom_protocol_rule.dart';
+import 'package:packet_scout/domain/models/packet_record.dart';
+import 'package:packet_scout/ui/features/inspector/view_models/inspector_view_model.dart';
+import 'package:packet_scout/ui/features/inspector/views/dual_mode_filter_bar.dart';
+import 'package:packet_scout/ui/features/inspector/views/packet_table_view.dart';
+import 'package:packet_scout/ui/features/inspector/views/timeline_spike_scrubber.dart';
+import 'package:packet_scout/ui/features/protocol_library/views/add_protocol_dialog.dart';
 
 PacketRecord _makePacket({
   required int packetNo,

@@ -7,6 +7,7 @@ import '../../../../domain/models/custom_protocol_rule.dart';
 import '../../../../domain/models/packet_record.dart';
 import '../../../features/compare/view_models/capture_compare_view_model.dart';
 import '../../../features/inspector/view_models/inspector_view_model.dart';
+import '../../../../data/services/ai/ai_pii_sanitizer.dart';
 import '../../../../data/services/ai/cli_llm_service.dart';
 import '../../../../data/services/ai/packet_ai_tools.dart';
 import '../../../../data/services/ai/llm_provider_service.dart';
@@ -42,7 +43,7 @@ class _AiAssistantPanelState extends State<AiAssistantPanel> {
     if (_llmService.history.isEmpty) {
       _llmService.history.add(ChatMessage(
         role: 'assistant',
-        text: '👋 Welcome to **Packet Inspector AI**!\n\n'
+        text: '👋 Welcome to **Packet Scout AI**!\n\n'
             'I can summarize your capture, hunt for timing spikes, chart top talkers, or generate specific reports on your custom library.\n\n'
             '💡 **Filter Mentions**: Type `/p` for protocols, `/s` for sources, or `/d` for destinations (or use the chips below) to reference specific items!',
       ));
@@ -185,6 +186,36 @@ class _AiAssistantPanelState extends State<AiAssistantPanel> {
                     overflow: TextOverflow.ellipsis,
                   ),
                 ),
+                if (_llmService.isPiiMaskingActive) ...[
+                  Tooltip(
+                    message:
+                        'Sensitive network identifiers (MAC/IP/paths) are anonymized before sending to AI and restored locally',
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                      decoration: BoxDecoration(
+                        color: Colors.teal.withValues(alpha: 0.15),
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(color: Colors.teal.withValues(alpha: 0.5)),
+                      ),
+                      child: const Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(Icons.shield_outlined, size: 12, color: Colors.teal),
+                          SizedBox(width: 3),
+                          Text(
+                            'PII Masked',
+                            style: TextStyle(
+                              fontSize: 10,
+                              fontWeight: FontWeight.w600,
+                              color: Colors.teal,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 4),
+                ],
                 PopupMenuButton<LlmBackendMode>(
                   tooltip: 'Backend Model',
                   padding: EdgeInsets.zero,
@@ -1300,6 +1331,12 @@ class _BackendConfigDialogState extends State<_BackendConfigDialog> {
   bool _isTestingConnection = false;
   CliStatus? _cliStatus;
 
+  late bool _maskPiiEnabled;
+  late bool _maskMacAddresses;
+  late bool _preserveMacOui;
+  late bool _maskIpAddresses;
+  late bool _maskFilePaths;
+
   @override
   void initState() {
     super.initState();
@@ -1315,6 +1352,13 @@ class _BackendConfigDialogState extends State<_BackendConfigDialog> {
     _selectedAgyModel = s.agyModel.isNotEmpty ? s.agyModel : 'gemini-3.8-flash-low';
     _selectedClaudeModel = s.claudeModel.isNotEmpty ? s.claudeModel : 'haiku';
     _selectedCodexModel = s.codexModel.isNotEmpty ? s.codexModel : 'gpt-4o-mini';
+
+    final privacy = s.privacyConfig;
+    _maskPiiEnabled = privacy.enabled;
+    _maskMacAddresses = privacy.maskMacAddresses;
+    _preserveMacOui = privacy.preserveMacOui;
+    _maskIpAddresses = privacy.maskIpAddresses;
+    _maskFilePaths = privacy.maskFilePaths;
 
     _claudeModels = s.cliService.listClaudeModels();
     _codexModels = s.cliService.listCodexModels();
@@ -1610,6 +1654,79 @@ class _BackendConfigDialogState extends State<_BackendConfigDialog> {
                   onModelChanged: (val) => setState(() => _selectedCodexModel = val),
                 ),
               ],
+              const SizedBox(height: 12),
+              const Divider(),
+              const SizedBox(height: 8),
+              const Row(
+                children: [
+                  Icon(Icons.shield_outlined, size: 16, color: Colors.teal),
+                  SizedBox(width: 6),
+                  Text(
+                    'Privacy / PII Masking',
+                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+                  ),
+                ],
+              ),
+              SwitchListTile(
+                dense: true,
+                contentPadding: EdgeInsets.zero,
+                title: const Text(
+                  'Anonymize network identifiers before sending to AI',
+                  style: TextStyle(fontSize: 12),
+                ),
+                value: _maskPiiEnabled,
+                onChanged: (val) => setState(() => _maskPiiEnabled = val),
+              ),
+              CheckboxListTile(
+                dense: true,
+                visualDensity: VisualDensity.compact,
+                contentPadding: EdgeInsets.zero,
+                controlAffinity: ListTileControlAffinity.leading,
+                title: const Text('Mask MAC addresses', style: TextStyle(fontSize: 12)),
+                value: _maskMacAddresses,
+                onChanged: _maskPiiEnabled
+                    ? (val) => setState(() => _maskMacAddresses = val ?? true)
+                    : null,
+              ),
+              Padding(
+                padding: const EdgeInsets.only(left: 24),
+                child: CheckboxListTile(
+                  dense: true,
+                  visualDensity: VisualDensity.compact,
+                  contentPadding: EdgeInsets.zero,
+                  controlAffinity: ListTileControlAffinity.leading,
+                  title: const Text(
+                    'Preserve OUI vendor prefix (e.g. 00:1a:2b:00:00:01)',
+                    style: TextStyle(fontSize: 11),
+                  ),
+                  value: _preserveMacOui,
+                  onChanged: (_maskPiiEnabled && _maskMacAddresses)
+                      ? (val) => setState(() => _preserveMacOui = val ?? false)
+                      : null,
+                ),
+              ),
+              CheckboxListTile(
+                dense: true,
+                visualDensity: VisualDensity.compact,
+                contentPadding: EdgeInsets.zero,
+                controlAffinity: ListTileControlAffinity.leading,
+                title: const Text('Mask IP addresses (IPv4 & IPv6)', style: TextStyle(fontSize: 12)),
+                value: _maskIpAddresses,
+                onChanged: _maskPiiEnabled
+                    ? (val) => setState(() => _maskIpAddresses = val ?? true)
+                    : null,
+              ),
+              CheckboxListTile(
+                dense: true,
+                visualDensity: VisualDensity.compact,
+                contentPadding: EdgeInsets.zero,
+                controlAffinity: ListTileControlAffinity.leading,
+                title: const Text('Mask local file paths', style: TextStyle(fontSize: 12)),
+                value: _maskFilePaths,
+                onChanged: _maskPiiEnabled
+                    ? (val) => setState(() => _maskFilePaths = val ?? true)
+                    : null,
+              ),
             ],
           ),
         ),
@@ -1640,6 +1757,13 @@ class _BackendConfigDialogState extends State<_BackendConfigDialog> {
               s.codexPath = _codexPathCtrl.text.trim();
               s.codexModel = _selectedCodexModel;
             }
+            s.privacyConfig = AiPrivacyConfig(
+              enabled: _maskPiiEnabled,
+              maskMacAddresses: _maskMacAddresses,
+              preserveMacOui: _preserveMacOui,
+              maskIpAddresses: _maskIpAddresses,
+              maskFilePaths: _maskFilePaths,
+            );
             s.saveSettings();
             Navigator.of(context).pop();
             widget.onSaved();

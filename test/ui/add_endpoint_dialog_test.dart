@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:packet_inspector/domain/models/endpoint_rule.dart';
-import 'package:packet_inspector/ui/features/protocol_library/views/add_endpoint_dialog.dart';
+import 'package:packet_scout/domain/models/endpoint_rule.dart';
+import 'package:packet_scout/ui/features/protocol_library/views/add_endpoint_dialog.dart';
 
 void main() {
   testWidgets('AddEndpointDialog creates new Source rule with prefilled data', (tester) async {

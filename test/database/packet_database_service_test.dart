@@ -2,18 +2,18 @@ import 'dart:io';
 import 'dart:typed_data';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
-import 'package:packet_inspector/domain/models/packet_record.dart';
-import 'package:packet_inspector/domain/models/custom_protocol_rule.dart';
-import 'package:packet_inspector/domain/models/baseline_profile.dart';
-import 'package:packet_inspector/domain/models/endpoint_rule.dart';
-import 'package:packet_inspector/data/services/database/packet_database_service.dart';
-import 'package:packet_inspector/data/services/parser/demo_pcap_generator.dart';
-import 'package:packet_inspector/data/services/storage/ai_settings_storage_service.dart';
-import 'package:packet_inspector/data/services/storage/protocol_library_service.dart';
-import 'package:packet_inspector/data/services/storage/shared_device_database.dart';
-import 'package:packet_inspector/data/services/ai/llm_provider_service.dart';
-import 'package:packet_inspector/data/services/export/csv_export_service.dart';
-import 'package:packet_inspector/data/repositories/packet_repository.dart';
+import 'package:packet_scout/domain/models/packet_record.dart';
+import 'package:packet_scout/domain/models/custom_protocol_rule.dart';
+import 'package:packet_scout/domain/models/baseline_profile.dart';
+import 'package:packet_scout/domain/models/endpoint_rule.dart';
+import 'package:packet_scout/data/services/database/packet_database_service.dart';
+import 'package:packet_scout/data/services/parser/demo_pcap_generator.dart';
+import 'package:packet_scout/data/services/storage/ai_settings_storage_service.dart';
+import 'package:packet_scout/data/services/storage/protocol_library_service.dart';
+import 'package:packet_scout/data/services/storage/shared_device_database.dart';
+import 'package:packet_scout/data/services/ai/llm_provider_service.dart';
+import 'package:packet_scout/data/services/export/csv_export_service.dart';
+import 'package:packet_scout/data/repositories/packet_repository.dart';
 
 void main() {
   group('PacketDatabaseService & Analytical Queries', () {
@@ -929,7 +929,7 @@ void main() {
       ));
 
       final exportedJson = repo.exportLibraryBundle();
-      expect(exportedJson, contains('packet_inspector_library'));
+      expect(exportedJson, contains('packet_scout_library'));
       expect(exportedJson, contains('ArtNet Broadcast'));
       expect(exportedJson, contains('Console A'));
       expect(exportedJson, contains('Node 1'));

@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'package:http/http.dart' as http;
 import 'packet_ai_tools.dart';
 import 'ai_filter_references.dart';
+import 'ai_pii_sanitizer.dart';
 import 'cli_llm_service.dart';
 import '../diff/multi_capture_diff_engine.dart';
 import '../storage/ai_settings_storage_service.dart';
@@ -44,7 +45,10 @@ class LlmProviderService {
     this.agyModel = 'gemini-3.8-flash-low',
     this.claudeModel = 'haiku',
     this.codexModel = 'gpt-4o-mini',
-  }) : cliService = cliService ?? CliLlmService() {
+    AiPrivacyConfig privacyConfig = const AiPrivacyConfig(),
+  })  : cliService = cliService ?? CliLlmService(),
+        _privacyConfig = privacyConfig,
+        sanitizer = AiPiiSanitizer(config: privacyConfig) {
     if (storageService != null) {
       loadSettings();
     }
@@ -54,6 +58,7 @@ class LlmProviderService {
   final AiSettingsStorageService? storageService;
   final CliLlmService cliService;
   final MultiCaptureDiffEngine? Function()? diffEngineProvider;
+  final AiPiiSanitizer sanitizer;
   LlmBackendMode backendMode;
   String geminiApiKey;
   String geminiModel;
@@ -66,7 +71,25 @@ class LlmProviderService {
   String claudeModel;
   String codexModel;
 
+  AiPrivacyConfig _privacyConfig;
+  AiPrivacyConfig get privacyConfig => _privacyConfig;
+  set privacyConfig(AiPrivacyConfig value) {
+    _privacyConfig = value;
+    sanitizer.config = value;
+  }
+
+  /// True when PII masking is enabled and the active backend sends prompts
+  /// outside the local deterministic engine.
+  bool get isPiiMaskingActive =>
+      _privacyConfig.enabled && backendMode != LlmBackendMode.deterministicLocal;
+
   final List<ChatMessage> history = [];
+
+  /// Clears chat history and resets the session-scoped PII anonymization maps.
+  void clearHistory() {
+    history.clear();
+    sanitizer.resetSession();
+  }
 
   void loadSettings() {
     if (storageService == null) return;
@@ -82,6 +105,13 @@ class LlmProviderService {
     agyModel = s.agyModel.isNotEmpty ? s.agyModel : 'gemini-3.8-flash-low';
     claudeModel = s.claudeModel.isNotEmpty ? s.claudeModel : 'haiku';
     codexModel = s.codexModel.isNotEmpty ? s.codexModel : 'gpt-4o-mini';
+    privacyConfig = AiPrivacyConfig(
+      enabled: s.maskPiiEnabled,
+      maskMacAddresses: s.maskMacAddresses,
+      preserveMacOui: s.preserveMacOui,
+      maskIpAddresses: s.maskIpAddresses,
+      maskFilePaths: s.maskFilePaths,
+    );
   }
 
   void saveSettings() {
@@ -98,6 +128,11 @@ class LlmProviderService {
       agyModel: agyModel,
       claudeModel: claudeModel,
       codexModel: codexModel,
+      maskPiiEnabled: _privacyConfig.enabled,
+      maskMacAddresses: _privacyConfig.maskMacAddresses,
+      preserveMacOui: _privacyConfig.preserveMacOui,
+      maskIpAddresses: _privacyConfig.maskIpAddresses,
+      maskFilePaths: _privacyConfig.maskFilePaths,
     ));
   }
 
@@ -288,7 +323,7 @@ class LlmProviderService {
     final sb = StringBuffer(prompt);
 
     if (refs.hasAnyReferences) {
-      sb.write('\n\n[Context from Packet Inspector Library]:\n${refs.buildLibraryContextSummary()}');
+      sb.write('\n\n[Context from Packet Scout Library]:\n${refs.buildLibraryContextSummary()}');
     }
     if (contextEnvelope != null && contextEnvelope.trim().isNotEmpty) {
       sb.write('\n\n$contextEnvelope');
@@ -323,6 +358,8 @@ class LlmProviderService {
       localResult.toolResult,
       contextEnvelope: contextEnvelope,
     );
+    final outboundPrompt =
+        _privacyConfig.enabled ? sanitizer.sanitize(enrichedPrompt) : enrichedPrompt;
 
     final modelName = geminiModel.isNotEmpty ? geminiModel : 'gemini-3.8-flash';
     final url = Uri.parse(
@@ -333,13 +370,13 @@ class LlmProviderService {
       'contents': [
         {
           'role': 'user',
-          'parts': [{'text': enrichedPrompt}],
+          'parts': [{'text': outboundPrompt}],
         }
       ],
       'systemInstruction': {
         'parts': [
           {
-            'text': 'You are Packet Inspector AI, an expert network analyst. '
+            'text': 'You are Packet Scout AI, an expert network analyst. '
                 'Analyze traffic stats accurately and provide concise network insights.'
           }
         ]
@@ -358,7 +395,8 @@ class LlmProviderService {
 
     final data = jsonDecode(resp.body) as Map<String, dynamic>;
     final candidates = data['candidates'] as List<dynamic>?;
-    final text = candidates?.first['content']['parts'][0]['text'] as String? ?? 'No response text.';
+    final rawText = candidates?.first['content']['parts'][0]['text'] as String? ?? 'No response text.';
+    final text = _privacyConfig.enabled ? sanitizer.restore(rawText) : rawText;
 
     return ChatMessage(
       role: 'assistant',
@@ -385,12 +423,14 @@ class LlmProviderService {
       localResult.toolResult,
       contextEnvelope: contextEnvelope,
     );
+    final outboundPrompt =
+        _privacyConfig.enabled ? sanitizer.sanitize(enrichedPrompt) : enrichedPrompt;
 
     final payload = {
       'model': ollamaModel,
       'messages': [
-        {'role': 'system', 'content': 'You are Packet Inspector AI. Analyze packet metadata succinctly.'},
-        {'role': 'user', 'content': enrichedPrompt},
+        {'role': 'system', 'content': 'You are Packet Scout AI. Analyze packet metadata succinctly.'},
+        {'role': 'user', 'content': outboundPrompt},
       ],
     };
 
@@ -406,7 +446,8 @@ class LlmProviderService {
 
     final data = jsonDecode(resp.body) as Map<String, dynamic>;
     final choices = data['choices'] as List<dynamic>?;
-    final text = choices?.first['message']['content'] as String? ?? 'No response';
+    final rawText = choices?.first['message']['content'] as String? ?? 'No response';
+    final text = _privacyConfig.enabled ? sanitizer.restore(rawText) : rawText;
 
     return ChatMessage(
       role: 'assistant',
@@ -430,13 +471,16 @@ class LlmProviderService {
       localResult.toolResult,
       contextEnvelope: contextEnvelope,
     );
+    final outboundPrompt =
+        _privacyConfig.enabled ? sanitizer.sanitize(enrichedPrompt) : enrichedPrompt;
 
-    final fullPrompt = 'You are Packet Inspector AI, an expert network analyst. Analyze traffic stats accurately and provide concise network insights.\n\nUser Question:\n$enrichedPrompt';
-    final text = await cliService.queryAgy(
+    final fullPrompt = 'You are Packet Scout AI, an expert network analyst. Analyze traffic stats accurately and provide concise network insights.\n\nUser Question:\n$outboundPrompt';
+    final rawText = await cliService.queryAgy(
       fullPrompt,
       model: agyModel.isNotEmpty ? agyModel : null,
       customPath: agyPath.isNotEmpty ? agyPath : null,
     );
+    final text = _privacyConfig.enabled ? sanitizer.restore(rawText) : rawText;
 
     return ChatMessage(
       role: 'assistant',
@@ -460,13 +504,16 @@ class LlmProviderService {
       localResult.toolResult,
       contextEnvelope: contextEnvelope,
     );
+    final outboundPrompt =
+        _privacyConfig.enabled ? sanitizer.sanitize(enrichedPrompt) : enrichedPrompt;
 
-    final fullPrompt = 'You are Packet Inspector AI, an expert network analyst. Analyze traffic stats accurately and provide concise network insights.\n\nUser Question:\n$enrichedPrompt';
-    final text = await cliService.queryClaude(
+    final fullPrompt = 'You are Packet Scout AI, an expert network analyst. Analyze traffic stats accurately and provide concise network insights.\n\nUser Question:\n$outboundPrompt';
+    final rawText = await cliService.queryClaude(
       fullPrompt,
       model: claudeModel.isNotEmpty ? claudeModel : null,
       customPath: claudePath.isNotEmpty ? claudePath : null,
     );
+    final text = _privacyConfig.enabled ? sanitizer.restore(rawText) : rawText;
 
     return ChatMessage(
       role: 'assistant',
@@ -490,13 +537,16 @@ class LlmProviderService {
       localResult.toolResult,
       contextEnvelope: contextEnvelope,
     );
+    final outboundPrompt =
+        _privacyConfig.enabled ? sanitizer.sanitize(enrichedPrompt) : enrichedPrompt;
 
-    final fullPrompt = 'You are Packet Inspector AI, an expert network analyst. Analyze traffic stats accurately and provide concise network insights.\n\nUser Question:\n$enrichedPrompt';
-    final text = await cliService.queryCodex(
+    final fullPrompt = 'You are Packet Scout AI, an expert network analyst. Analyze traffic stats accurately and provide concise network insights.\n\nUser Question:\n$outboundPrompt';
+    final rawText = await cliService.queryCodex(
       fullPrompt,
       model: codexModel.isNotEmpty ? codexModel : null,
       customPath: codexPath.isNotEmpty ? codexPath : null,
     );
+    final text = _privacyConfig.enabled ? sanitizer.restore(rawText) : rawText;
 
     return ChatMessage(
       role: 'assistant',

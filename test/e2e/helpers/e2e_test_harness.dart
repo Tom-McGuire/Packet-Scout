@@ -4,18 +4,18 @@ import 'dart:typed_data';
 import 'package:csv/csv.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:packet_inspector/core/theme/app_theme.dart';
-import 'package:packet_inspector/data/repositories/packet_repository.dart';
-import 'package:packet_inspector/data/services/ai/llm_provider_service.dart';
-import 'package:packet_inspector/data/services/ai/packet_ai_tools.dart';
-import 'package:packet_inspector/data/services/storage/ai_settings_storage_service.dart';
-import 'package:packet_inspector/data/services/storage/protocol_library_service.dart';
-import 'package:packet_inspector/data/services/storage/shared_device_database.dart';
-import 'package:packet_inspector/main.dart';
-import 'package:packet_inspector/ui/features/ai_assistant/views/ai_assistant_panel.dart';
-import 'package:packet_inspector/ui/features/compare/view_models/capture_compare_view_model.dart';
-import 'package:packet_inspector/ui/features/inspector/view_models/inspector_view_model.dart';
-import 'package:packet_inspector/ui/features/inspector/views/inspector_screen.dart';
+import 'package:packet_scout/core/theme/app_theme.dart';
+import 'package:packet_scout/data/repositories/packet_repository.dart';
+import 'package:packet_scout/data/services/ai/llm_provider_service.dart';
+import 'package:packet_scout/data/services/ai/packet_ai_tools.dart';
+import 'package:packet_scout/data/services/storage/ai_settings_storage_service.dart';
+import 'package:packet_scout/data/services/storage/protocol_library_service.dart';
+import 'package:packet_scout/data/services/storage/shared_device_database.dart';
+import 'package:packet_scout/main.dart';
+import 'package:packet_scout/ui/features/ai_assistant/views/ai_assistant_panel.dart';
+import 'package:packet_scout/ui/features/compare/view_models/capture_compare_view_model.dart';
+import 'package:packet_scout/ui/features/inspector/view_models/inspector_view_model.dart';
+import 'package:packet_scout/ui/features/inspector/views/inspector_screen.dart';
 import 'package:provider/provider.dart';
 
 import 'mock_llm_backends.dart';
@@ -178,16 +178,16 @@ class E2eTestHarness {
     await tester.pumpAndSettle();
   }
 
-  /// Pumps the top-level [PacketInspectorApp] using the isolated in-memory
+  /// Pumps the top-level [PacketScoutApp] using the isolated in-memory
   /// [SharedDeviceDatabase] (preventing host `~/.local/share/NetworkSuite` polling).
-  Future<void> pumpPacketInspectorApp(
+  Future<void> pumpPacketScoutApp(
     WidgetTester tester, {
     SharedDeviceDatabase? database,
     Size viewportSize = const Size(1400, 900),
   }) async {
     configureDesktopViewport(tester, size: viewportSize);
     await tester.pumpWidget(
-      PacketInspectorApp(database: database ?? sharedDb),
+      PacketScoutApp(database: database ?? sharedDb),
     );
     await tester.pumpAndSettle();
   }

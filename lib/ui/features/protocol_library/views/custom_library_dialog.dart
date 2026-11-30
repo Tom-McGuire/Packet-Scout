@@ -806,7 +806,7 @@ class _CustomLibraryDialogState extends State<CustomLibraryDialog>
       final jsonBundle = vm.exportLibraryBundle();
       final uri = await FilePicker.saveFile(
         dialogTitle: 'Export Custom Library',
-        fileName: 'packet_inspector_library.json',
+        fileName: 'packet_scout_library.json',
         bytes: Uint8List.fromList(utf8.encode(jsonBundle)),
       );
       if (uri != null) {

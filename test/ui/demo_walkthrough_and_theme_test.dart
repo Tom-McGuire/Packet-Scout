@@ -3,12 +3,12 @@ import 'dart:io';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:packet_inspector/core/theme/app_theme.dart';
-import 'package:packet_inspector/data/repositories/packet_repository.dart';
-import 'package:packet_inspector/data/services/storage/shared_device_database.dart';
-import 'package:packet_inspector/main.dart';
-import 'package:packet_inspector/ui/features/inspector/view_models/inspector_view_model.dart';
-import 'package:packet_inspector/ui/features/inspector/views/inspector_screen.dart';
+import 'package:packet_scout/core/theme/app_theme.dart';
+import 'package:packet_scout/data/repositories/packet_repository.dart';
+import 'package:packet_scout/data/services/storage/shared_device_database.dart';
+import 'package:packet_scout/main.dart';
+import 'package:packet_scout/ui/features/inspector/view_models/inspector_view_model.dart';
+import 'package:packet_scout/ui/features/inspector/views/inspector_screen.dart';
 import 'package:path/path.dart' as p;
 import 'package:provider/provider.dart';
 
@@ -205,7 +205,7 @@ void main() {
     });
 
     testWidgets(
-      'PacketInspectorApp rebuilds between Dark and Light modes when SharedDeviceDatabase changes',
+      'PacketScoutApp rebuilds between Dark and Light modes when SharedDeviceDatabase changes',
       (tester) async {
         tester.view.physicalSize = const Size(1400, 900);
         tester.view.devicePixelRatio = 1.0;
@@ -222,7 +222,7 @@ void main() {
         await db.setThemeMode('dark');
         AppTheme.isDark = true;
 
-        await tester.pumpWidget(PacketInspectorApp(database: db));
+        await tester.pumpWidget(PacketScoutApp(database: db));
         await tester.pumpAndSettle();
 
         var materialApp = tester.widget<MaterialApp>(find.byType(MaterialApp));

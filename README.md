@@ -1,8 +1,10 @@
-# Packet Inspector 🔍📡
+# Packet Scout 🔍📡
 
-**AI-Powered Cross-Platform PCAP & PCAPNG Network Traffic Inspector**
+**AI-Powered Cross-Platform PCAP & PCAPNG Network Traffic Analyzer**
 
-Packet Inspector is a modern desktop and web-ready network traffic analyzer built in Flutter that eliminates Wireshark's arcane filter syntax (`tcp.analysis.retransmission && ip.addr == 10.0.0.1`), visualizes timing anomalies ($\Delta t$), provides 1-click baseline triage, and integrates conversational AI investigation with interactive GenUI charts.
+Packet Scout is a modern desktop and web-ready network traffic analyzer built in Flutter that eliminates Wireshark's arcane filter syntax (`tcp.analysis.retransmission && ip.addr == 10.0.0.1`), visualizes timing anomalies ($\Delta t$), provides 1-click baseline triage, and integrates conversational AI investigation with interactive GenUI charts.
+
+📖 **[Read the User Manual (PDF)](https://github.com/Tom-McGuire/Packet-Scout/blob/main/USER_MANUAL.pdf)**
 
 ---
 
@@ -91,8 +93,8 @@ flowchart LR
 
 ```bash
 # Clone the repository
-git clone https://github.com/Tom-McGuire/Packet-Inspector.git
-cd Packet-Inspector
+git clone https://github.com/Tom-McGuire/Packet-Scout.git
+cd Packet-Scout
 
 # Install dependencies
 flutter pub get
@@ -124,7 +126,7 @@ flutter analyze
 These tools are free and independent projects and are not yet code-signed with expensive commercial certificates:
 
 - **Windows:** If SmartScreen appears, click **"More info"** &rarr; **"Run anyway"**.
-- **macOS:** Right-click the `.app` file, select **Open**, and confirm the prompt (or run `xattr -c PacketInspector.app` in Terminal).
+- **macOS:** Right-click the `.app` file, select **Open**, and confirm the prompt (or run `xattr -c "Packet Scout.app"` in Terminal).
 
 ---
 

@@ -4,23 +4,23 @@ import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:packet_inspector/core/theme/app_theme.dart';
-import 'package:packet_inspector/data/repositories/packet_repository.dart';
-import 'package:packet_inspector/data/services/ai/llm_provider_service.dart';
-import 'package:packet_inspector/data/services/database/packet_database_service.dart';
-import 'package:packet_inspector/data/services/parser/packet_dissector.dart';
+import 'package:packet_scout/core/theme/app_theme.dart';
+import 'package:packet_scout/data/repositories/packet_repository.dart';
+import 'package:packet_scout/data/services/ai/llm_provider_service.dart';
+import 'package:packet_scout/data/services/database/packet_database_service.dart';
+import 'package:packet_scout/data/services/parser/packet_dissector.dart';
 import 'package:network_suite_shared/network_suite_shared.dart'
     hide SharedDeviceDatabase;
-import 'package:packet_inspector/data/services/storage/ai_settings_storage_service.dart';
-import 'package:packet_inspector/data/services/storage/protocol_library_service.dart';
-import 'package:packet_inspector/data/services/storage/shared_device_database.dart';
-import 'package:packet_inspector/domain/models/baseline_profile.dart';
-import 'package:packet_inspector/domain/models/capture_slot.dart';
-import 'package:packet_inspector/domain/models/custom_protocol_rule.dart';
-import 'package:packet_inspector/domain/models/endpoint_rule.dart';
-import 'package:packet_inspector/domain/models/flow_diff_summary.dart';
-import 'package:packet_inspector/domain/models/packet_diff_record.dart';
-import 'package:packet_inspector/domain/models/packet_record.dart';
+import 'package:packet_scout/data/services/storage/ai_settings_storage_service.dart';
+import 'package:packet_scout/data/services/storage/protocol_library_service.dart';
+import 'package:packet_scout/data/services/storage/shared_device_database.dart';
+import 'package:packet_scout/domain/models/baseline_profile.dart';
+import 'package:packet_scout/domain/models/capture_slot.dart';
+import 'package:packet_scout/domain/models/custom_protocol_rule.dart';
+import 'package:packet_scout/domain/models/endpoint_rule.dart';
+import 'package:packet_scout/domain/models/flow_diff_summary.dart';
+import 'package:packet_scout/domain/models/packet_diff_record.dart';
+import 'package:packet_scout/domain/models/packet_record.dart';
 import 'package:path/path.dart' as p;
 
 import 'helpers/e2e_test_harness.dart';

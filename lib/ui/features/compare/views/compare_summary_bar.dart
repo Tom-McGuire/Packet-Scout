@@ -59,9 +59,9 @@ class CompareSummaryBar extends StatelessWidget {
                   clockOffset: slot.formattedClockOffset,
                 ),
               const SizedBox(width: 4),
-              _buildFilterModeDropdown(vm),
-              if (vm.flowSummaries.isNotEmpty) _buildFlowDropdown(vm),
-              _buildLatencyDropdown(vm),
+              _buildFilterModeDropdown(context, vm),
+              if (vm.flowSummaries.isNotEmpty) _buildFlowDropdown(context, vm),
+              _buildLatencyDropdown(context, vm),
               if (vm.droppedCount > 0)
                 ElevatedButton.icon(
                   onPressed: vm.jumpToFirstDrop,
@@ -75,7 +75,7 @@ class CompareSummaryBar extends StatelessWidget {
                       vertical: 6,
                     ),
                     minimumSize: const Size(0, 28),
-                    textStyle: const TextStyle(
+                    textStyle: Theme.of(context).textTheme.labelSmall?.copyWith(
                       fontSize: 11,
                       fontWeight: FontWeight.w600,
                     ),
@@ -219,7 +219,7 @@ class CompareSummaryBar extends StatelessWidget {
     );
   }
 
-  Widget _buildFilterModeDropdown(CaptureCompareViewModel vm) {
+  Widget _buildFilterModeDropdown(BuildContext context, CaptureCompareViewModel vm) {
     return Container(
       height: 28,
       padding: const EdgeInsets.symmetric(horizontal: 8),
@@ -233,7 +233,10 @@ class CompareSummaryBar extends StatelessWidget {
           value: vm.filterMode,
           dropdownColor: AppTheme.surface,
           iconEnabledColor: AppTheme.textSecondary,
-          style: TextStyle(fontSize: 11, color: AppTheme.textPrimary),
+          style: Theme.of(context).textTheme.bodySmall?.copyWith(
+            fontSize: 11,
+            color: AppTheme.textPrimary,
+          ),
           isDense: true,
           onChanged: (mode) {
             if (mode != null) vm.setFilterMode(mode);
@@ -257,7 +260,7 @@ class CompareSummaryBar extends StatelessWidget {
     );
   }
 
-  Widget _buildFlowDropdown(CaptureCompareViewModel vm) {
+  Widget _buildFlowDropdown(BuildContext context, CaptureCompareViewModel vm) {
     final selectedValue = vm.selectedFlowHash ?? vm.flowSummaries.first.flowHash;
     return Container(
       height: 28,
@@ -274,7 +277,10 @@ class CompareSummaryBar extends StatelessWidget {
               : vm.flowSummaries.first.flowHash,
           dropdownColor: AppTheme.surface,
           iconEnabledColor: AppTheme.textSecondary,
-          style: TextStyle(fontSize: 11, color: AppTheme.textPrimary),
+          style: Theme.of(context).textTheme.bodySmall?.copyWith(
+            fontSize: 11,
+            color: AppTheme.textPrimary,
+          ),
           isDense: true,
           onChanged: (hash) {
             if (hash == null) return;
@@ -299,7 +305,7 @@ class CompareSummaryBar extends StatelessWidget {
     );
   }
 
-  Widget _buildLatencyDropdown(CaptureCompareViewModel vm) {
+  Widget _buildLatencyDropdown(BuildContext context, CaptureCompareViewModel vm) {
     const thresholds = [2.0, 5.0, 10.0, 25.0, 50.0];
     return Container(
       height: 28,
@@ -316,7 +322,10 @@ class CompareSummaryBar extends StatelessWidget {
               : 10.0,
           dropdownColor: AppTheme.surface,
           iconEnabledColor: AppTheme.textSecondary,
-          style: TextStyle(fontSize: 11, color: AppTheme.textPrimary),
+          style: Theme.of(context).textTheme.bodySmall?.copyWith(
+            fontSize: 11,
+            color: AppTheme.textPrimary,
+          ),
           isDense: true,
           onChanged: (val) {
             if (val != null) vm.setLatencyThresholdMs(val);

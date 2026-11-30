@@ -1,10 +1,10 @@
 import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:packet_inspector/data/services/ai/cli_llm_service.dart';
-import 'package:packet_inspector/data/services/ai/llm_provider_service.dart';
-import 'package:packet_inspector/data/services/ai/packet_ai_tools.dart';
-import 'package:packet_inspector/data/services/storage/protocol_library_service.dart';
-import 'package:packet_inspector/data/repositories/packet_repository.dart';
+import 'package:packet_scout/data/services/ai/cli_llm_service.dart';
+import 'package:packet_scout/data/services/ai/llm_provider_service.dart';
+import 'package:packet_scout/data/services/ai/packet_ai_tools.dart';
+import 'package:packet_scout/data/services/storage/protocol_library_service.dart';
+import 'package:packet_scout/data/repositories/packet_repository.dart';
 
 void main() {
   test('Live real agy CLI integration test with active subscription', () async {

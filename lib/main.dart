@@ -6,29 +6,55 @@ import 'package:provider/provider.dart';
 import 'core/config/feature_flags.dart';
 import 'core/theme/app_theme.dart';
 import 'data/repositories/packet_repository.dart';
+import 'data/services/ipc/app_launch_arguments.dart';
+import 'data/services/ipc/inter_app_ipc_service.dart';
 import 'data/services/storage/shared_device_database.dart';
 import 'ui/features/ai_assistant/views/ai_assistant_panel.dart';
 import 'ui/features/compare/view_models/capture_compare_view_model.dart';
 import 'ui/features/inspector/view_models/inspector_view_model.dart';
 import 'ui/features/inspector/views/inspector_screen.dart';
 
-Future<void> main() async {
+Future<void> main(List<String> args) async {
   WidgetsFlutterBinding.ensureInitialized();
+  final launchArgs = AppLaunchArguments.parse(args);
   final initialMode = await SharedDeviceDatabase.instance.getThemeMode();
   AppTheme.isDark = (initialMode == 'dark');
-  runApp(const PacketInspectorApp());
+
+  final incomingPcapController = StreamController<String>.broadcast();
+  await InterAppIpcService.startListener(
+    onCommand: (payload) {
+      final filePath = InterAppIpcService.parseOpenPcapFilePath(payload);
+      if (filePath != null && !incomingPcapController.isClosed) {
+        incomingPcapController.add(filePath);
+      }
+    },
+  );
+
+  runApp(
+    PacketScoutApp(
+      initialPcapPath: launchArgs.openPcapPath,
+      incomingPcapStream: incomingPcapController.stream,
+    ),
+  );
 }
 
-class PacketInspectorApp extends StatefulWidget {
-  const PacketInspectorApp({super.key, this.database});
+class PacketScoutApp extends StatefulWidget {
+  const PacketScoutApp({
+    super.key,
+    this.database,
+    this.initialPcapPath,
+    this.incomingPcapStream,
+  });
 
   final SharedDeviceDatabase? database;
+  final String? initialPcapPath;
+  final Stream<String>? incomingPcapStream;
 
   @override
-  State<PacketInspectorApp> createState() => _PacketInspectorAppState();
+  State<PacketScoutApp> createState() => _PacketScoutAppState();
 }
 
-class _PacketInspectorAppState extends State<PacketInspectorApp> {
+class _PacketScoutAppState extends State<PacketScoutApp> {
   StreamSubscription<void>? _dbSub;
   String _themeMode = AppTheme.isDark ? 'dark' : 'light';
 
@@ -73,16 +99,18 @@ class _PacketInspectorAppState extends State<PacketInspectorApp> {
         ),
       ],
       child: MaterialApp(
-        title: 'Packet Inspector',
+        title: 'Packet Scout',
         debugShowCheckedModeBanner: false,
         themeMode: AppTheme.isDark ? ThemeMode.dark : ThemeMode.light,
         theme: AppTheme.lightTheme(),
         darkTheme: AppTheme.darkTheme(),
         home: KeyedSubtree(
           key: ValueKey(_themeMode),
-          child: const InspectorScreen(
+          child: InspectorScreen(
             aiPanelSlot:
-                FeatureFlags.enableAiAssistant ? AiAssistantPanel() : null,
+                FeatureFlags.enableAiAssistant ? const AiAssistantPanel() : null,
+            initialPcapPath: widget.initialPcapPath,
+            incomingPcapStream: widget.incomingPcapStream,
           ),
         ),
       ),
