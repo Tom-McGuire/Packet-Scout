@@ -1,5 +1,9 @@
+import 'dart:io';
 import 'dart:typed_data';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:packet_scout/data/repositories/packet_repository.dart';
+import 'package:packet_scout/data/services/diff/multi_capture_diff_engine.dart';
+import 'package:packet_scout/data/services/storage/protocol_library_service.dart';
 import 'package:packet_scout/domain/models/packet_record.dart';
 import 'package:packet_scout/domain/models/custom_protocol_rule.dart';
 import 'package:network_suite_shared/network_suite_shared.dart';
@@ -510,6 +514,76 @@ void main() {
       );
       expect(dissectedGeneric.detectedProtocol, equals('sACN'));
       expect(dissectedGeneric.customProtocolId, equals('sacn_generic'));
+    });
+  });
+
+  group('Streaming File Ingest Tests (v1.1.0 PcapBinaryReader.readFile)', () {
+    test('PacketRepository.loadFromFileStreaming matches loadFromFile on classic PCAP & PCAPNG', () async {
+      final tempDir = Directory.systemTemp.createTempSync('stream_repo_test_');
+      try {
+        final classicFile = File('${tempDir.path}/demo_classic.pcap')
+          ..writeAsBytesSync(DemoPcapGenerator.generateClassicPcap());
+        final pcapNgFile = File('${tempDir.path}/demo_ng.pcapng')
+          ..writeAsBytesSync(DemoPcapGenerator.generatePcapNg());
+
+        final storageDir = Directory('${tempDir.path}/storage')..createSync();
+        final syncRepo = PacketRepository(
+          storageService: ProtocolLibraryService(storageDirectory: storageDir),
+        );
+        final streamRepo = PacketRepository(
+          storageService: ProtocolLibraryService(storageDirectory: storageDir),
+        );
+        addTearDown(() {
+          syncRepo.dispose();
+          streamRepo.dispose();
+        });
+
+        for (final file in [classicFile, pcapNgFile]) {
+          syncRepo.loadFromFile(file);
+          await streamRepo.loadFromFileStreaming(file, batchSize: 5);
+
+          final syncCount = syncRepo.getPacketCount(silenceLanChatter: false);
+          final streamCount = streamRepo.getPacketCount(silenceLanChatter: false);
+          expect(streamCount, equals(syncCount));
+          expect(streamCount, greaterThan(0));
+
+          final syncRows = syncRepo.queryPackets(limit: 100, silenceLanChatter: false);
+          final streamRows = streamRepo.queryPackets(limit: 100, silenceLanChatter: false);
+          for (var i = 0; i < syncRows.length; i++) {
+            expect(streamRows[i].packetNo, equals(syncRows[i].packetNo));
+            expect(streamRows[i].fileByteOffset, equals(syncRows[i].fileByteOffset));
+            expect(streamRows[i].globalDeltaUs, equals(syncRows[i].globalDeltaUs));
+            expect(
+              streamRepo.readRawPacketBytes(streamRows[i], payloadOnly: true),
+              equals(syncRepo.readRawPacketBytes(syncRows[i], payloadOnly: true)),
+            );
+          }
+        }
+      } finally {
+        if (tempDir.existsSync()) tempDir.deleteSync(recursive: true);
+      }
+    });
+
+    test('MultiCaptureDiffEngine.ingestCaptures streams disk files via PcapBinaryReader.readFile', () async {
+      final tempDir = Directory.systemTemp.createTempSync('stream_diff_test_');
+      final engine = MultiCaptureDiffEngine();
+      try {
+        final bytes = DemoPcapGenerator.generateClassicPcap();
+        final fileA = File('${tempDir.path}/a.pcap')..writeAsBytesSync(bytes);
+        final fileB = File('${tempDir.path}/b.pcap')..writeAsBytesSync(bytes);
+
+        await engine.ingestCaptures([
+          CaptureSourceInput(label: 'Hop A', filePath: fileA.path),
+          CaptureSourceInput(label: 'Hop B', filePath: fileB.path),
+        ]);
+
+        expect(engine.slots.length, equals(2));
+        expect(engine.slots[0].packetCount, greaterThan(0));
+        expect(engine.slots[1].packetCount, equals(engine.slots[0].packetCount));
+      } finally {
+        engine.dispose();
+        if (tempDir.existsSync()) tempDir.deleteSync(recursive: true);
+      }
     });
   });
 }

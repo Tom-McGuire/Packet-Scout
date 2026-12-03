@@ -26,6 +26,7 @@ void main() {
       final llmService = LlmProviderService(
         tools: PacketAiTools(repository: repo),
         backendMode: LlmBackendMode.antigravityCli,
+        agyModel: '',
       );
 
       final chatMsg = await llmService.sendMessage('What are top talkers?');

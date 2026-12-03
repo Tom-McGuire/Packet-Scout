@@ -78,49 +78,76 @@ class MultiCaptureDiffEngine {
     try {
       for (int captureIdx = 0; captureIdx < inputs.length; captureIdx++) {
         final input = inputs[captureIdx];
-        final List<RawCapturedPacket> rawPackets;
-        if (input.rawPackets != null) {
-          rawPackets = input.rawPackets!;
-        } else if (input.bytes != null) {
-          rawPackets = PcapBinaryReader.parseBytes(input.bytes!);
-        } else {
-          rawPackets = PcapBinaryReader.parseFile(File(input.filePath)).toList();
-        }
-
         final occurrenceCounters = <String, int>{};
+        var packetCount = 0;
+
+        void insertPacket(RawCapturedPacket raw) {
+          packetCount++;
+          final frameNo = packetCount;
+          final info = PacketDissector.dissect(
+            rawPacket: raw,
+            customRules: customRules,
+          );
+
+          final occKey = '${info.flowHash}:${info.fingerprintHash}';
+          final occIdx = (occurrenceCounters[occKey] ?? 0) + 1;
+          occurrenceCounters[occKey] = occIdx;
+
+          insertPacketStmt.execute([
+            captureIdx,
+            frameNo,
+            raw.timestampUs,
+            info.flowHash,
+            info.fingerprintHash,
+            occIdx,
+            info.srcIp,
+            info.dstIp,
+            info.srcPort,
+            info.dstPort,
+            info.detectedProtocol,
+            info.extractedSeq,
+            info.dscpValue,
+            info.vlanId,
+            raw.originalLength,
+            raw.data,
+          ]);
+        }
 
         _db.execute('BEGIN TRANSACTION;');
         try {
-          for (int i = 0; i < rawPackets.length; i++) {
-            final raw = rawPackets[i];
-            final frameNo = i + 1;
-            final info = PacketDissector.dissect(
-              rawPacket: raw,
-              customRules: customRules,
+          if (input.rawPackets != null) {
+            for (final raw in input.rawPackets!) {
+              insertPacket(raw);
+            }
+          } else if (input.bytes != null) {
+            for (final raw in PcapBinaryReader.parseBytes(input.bytes!)) {
+              insertPacket(raw);
+            }
+          } else {
+            String? desyncReason;
+            final parser = StreamingPcapParser(
+              onDesync: (reason, _) {
+                desyncReason = reason;
+              },
             );
-
-            final occKey = '${info.flowHash}:${info.fingerprintHash}';
-            final occIdx = (occurrenceCounters[occKey] ?? 0) + 1;
-            occurrenceCounters[occKey] = occIdx;
-
-            insertPacketStmt.execute([
-              captureIdx,
-              frameNo,
-              raw.timestampUs,
-              info.flowHash,
-              info.fingerprintHash,
-              occIdx,
-              info.srcIp,
-              info.dstIp,
-              info.srcPort,
-              info.dstPort,
-              info.detectedProtocol,
-              info.extractedSeq,
-              info.dscpValue,
-              info.vlanId,
-              raw.originalLength,
-              raw.data,
-            ]);
+            final raf = File(input.filePath).openSync(mode: FileMode.read);
+            try {
+              while (true) {
+                final chunk = raf.readSync(65536);
+                if (chunk.isEmpty) break;
+                for (final raw in parser.appendChunk(chunk)) {
+                  insertPacket(raw);
+                }
+                if (parser.isDesynced) break;
+              }
+            } finally {
+              raf.closeSync();
+            }
+            if (desyncReason != null) {
+              throw FormatException(
+                'PCAP/PCAPNG stream desync (${input.filePath}): $desyncReason',
+              );
+            }
           }
           _db.execute('COMMIT;');
         } catch (e) {
@@ -136,7 +163,7 @@ class MultiCaptureDiffEngine {
           captureIdx,
           input.label,
           input.filePath,
-          rawPackets.length,
+          packetCount,
           clockOffsetUs,
         ]);
 
@@ -144,7 +171,7 @@ class MultiCaptureDiffEngine {
           captureIndex: captureIdx,
           label: input.label,
           filePath: input.filePath,
-          packetCount: rawPackets.length,
+          packetCount: packetCount,
           clockOffsetUs: clockOffsetUs,
         ));
       }

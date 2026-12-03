@@ -363,7 +363,7 @@ class PacketRepository {
     _processRawPackets(rawPackets);
   }
 
-  /// Ingests a PCAP or PCAPNG file from disk.
+  /// Ingests a PCAP or PCAPNG file from disk synchronously.
   void loadFromFile(File file) {
     _loadedFilePath = file.path;
     _inMemoryBuffer = null;
@@ -374,9 +374,107 @@ class PacketRepository {
     _processRawPackets(rawPackets);
   }
 
+  /// Streams a potentially large PCAP or PCAPNG [file] from disk in constant
+  /// memory via [PcapBinaryReader.readFile], inserting packets in batches.
+  Future<void> loadFromFileStreaming(
+    File file, {
+    PcapDesyncCallback? onDesync,
+    int batchSize = 2000,
+  }) async {
+    _loadedFilePath = file.path;
+    _inMemoryBuffer = null;
+
+    _resetDatabase();
+
+    String? desyncReason;
+    final batch = <PacketRecord>[];
+    int? lastTimestampUs;
+    final lastFlowTsMap = <int, int>{};
+
+    await for (final raw in PcapBinaryReader.readFile(
+      file,
+      onDesync: (reason, offset) {
+        desyncReason = reason;
+        onDesync?.call(reason, offset);
+      },
+    )) {
+      lastTimestampUs ??= raw.timestampUs;
+      final globalDeltaUs = raw.timestampUs - lastTimestampUs;
+      lastTimestampUs = raw.timestampUs;
+
+      batch.add(_buildPacketRecord(raw, globalDeltaUs, lastFlowTsMap));
+      if (batch.length >= batchSize) {
+        _dbService.insertPacketsBatch(batch);
+        batch.clear();
+      }
+    }
+
+    if (desyncReason != null) {
+      throw FormatException(
+        'PCAP/PCAPNG stream desync (${file.path}): $desyncReason',
+      );
+    }
+
+    if (batch.isNotEmpty) {
+      _dbService.insertPacketsBatch(batch);
+    }
+    _dbService.buildFlowsAndBuckets();
+  }
+
   void _resetDatabase() {
     _dbService.close();
     _dbService = PacketDatabaseService();
+  }
+
+  PacketRecord _buildPacketRecord(
+    RawCapturedPacket raw,
+    int globalDeltaUs,
+    Map<int, int> lastFlowTsMap,
+  ) {
+    final info = PacketDissector.dissect(
+      rawPacket: raw,
+      customRules: _customRules,
+    );
+
+    final prevFlowTs = lastFlowTsMap[info.flowHash];
+    final int streamDeltaUs = (prevFlowTs != null) ? (raw.timestampUs - prevFlowTs) : 0;
+    lastFlowTsMap[info.flowHash] = raw.timestampUs;
+
+    final triageStatus = _baselineProfile.evaluateTriage(
+      srcIp: info.srcIp,
+      dstIp: info.dstIp,
+      detectedProtocol: info.detectedProtocol,
+      isLanNoise: info.isLanNoise,
+      defaultRuleStatus: info.customDefaultTriageStatus ?? TriageStatus.unclassified,
+    );
+
+    return PacketRecord(
+      packetNo: raw.packetNo,
+      timestampUs: raw.timestampUs,
+      globalDeltaUs: globalDeltaUs >= 0 ? globalDeltaUs : 0,
+      streamDeltaUs: streamDeltaUs >= 0 ? streamDeltaUs : 0,
+      flowHash: info.flowHash,
+      ethType: info.ethType,
+      srcIp: info.srcIp,
+      dstIp: info.dstIp,
+      ipProto: info.ipProto,
+      srcPort: info.srcPort,
+      dstPort: info.dstPort,
+      detectedProtocol: info.detectedProtocol,
+      capturedLength: raw.capturedLength,
+      originalLength: raw.originalLength,
+      fileByteOffset: raw.fileByteOffset,
+      payloadFileOffset: raw.fileByteOffset + info.payloadOffsetInPacket,
+      payloadLength: info.payloadLength,
+      payloadPreview: info.payloadPreview,
+      summary: info.summary,
+      triageStatus: triageStatus,
+      isLanNoise: info.isLanNoise,
+      customProtocolId: info.customProtocolId,
+      customFields: info.customFields,
+      baseProtocol: info.baseProtocol,
+      baseSummary: info.baseSummary,
+    );
   }
 
   void _processRawPackets(List<RawCapturedPacket> rawPackets) {
@@ -387,57 +485,9 @@ class PacketRepository {
     final lastFlowTsMap = <int, int>{};
 
     for (final raw in rawPackets) {
-      // 1. Calculate Global Delta (time since previous packet in capture)
       final globalDeltaUs = raw.timestampUs - lastTimestampUs;
       lastTimestampUs = raw.timestampUs;
-
-      // 2. Dissect L2-L7 headers and match custom rules
-      final info = PacketDissector.dissect(
-        rawPacket: raw,
-        customRules: _customRules,
-      );
-
-      // 3. Calculate 5-Tuple Stream Delta (time since previous packet in this conversation)
-      final prevFlowTs = lastFlowTsMap[info.flowHash];
-      final int streamDeltaUs = (prevFlowTs != null) ? (raw.timestampUs - prevFlowTs) : 0;
-      lastFlowTsMap[info.flowHash] = raw.timestampUs;
-
-      // 4. Initial Triage classification based on baseline profile
-      final triageStatus = _baselineProfile.evaluateTriage(
-        srcIp: info.srcIp,
-        dstIp: info.dstIp,
-        detectedProtocol: info.detectedProtocol,
-        isLanNoise: info.isLanNoise,
-        defaultRuleStatus: info.customDefaultTriageStatus ?? TriageStatus.unclassified,
-      );
-
-      records.add(PacketRecord(
-        packetNo: raw.packetNo,
-        timestampUs: raw.timestampUs,
-        globalDeltaUs: globalDeltaUs >= 0 ? globalDeltaUs : 0,
-        streamDeltaUs: streamDeltaUs >= 0 ? streamDeltaUs : 0,
-        flowHash: info.flowHash,
-        ethType: info.ethType,
-        srcIp: info.srcIp,
-        dstIp: info.dstIp,
-        ipProto: info.ipProto,
-        srcPort: info.srcPort,
-        dstPort: info.dstPort,
-        detectedProtocol: info.detectedProtocol,
-        capturedLength: raw.capturedLength,
-        originalLength: raw.originalLength,
-        fileByteOffset: raw.fileByteOffset,
-        payloadFileOffset: raw.fileByteOffset + info.payloadOffsetInPacket,
-        payloadLength: info.payloadLength,
-        payloadPreview: info.payloadPreview,
-        summary: info.summary,
-        triageStatus: triageStatus,
-        isLanNoise: info.isLanNoise,
-        customProtocolId: info.customProtocolId,
-        customFields: info.customFields,
-        baseProtocol: info.baseProtocol,
-        baseSummary: info.baseSummary,
-      ));
+      records.add(_buildPacketRecord(raw, globalDeltaUs, lastFlowTsMap));
     }
 
     _dbService.insertPacketsBatch(records);
