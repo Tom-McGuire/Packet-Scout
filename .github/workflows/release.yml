@@ -82,6 +82,19 @@ jobs:
         if: matrix.target == 'linux'
         run: |
           flutter build linux --release
+          cp assets/icons/app_icon.png build/linux/x64/release/bundle/packet_scout.png
+          cat <<'EOF' > build/linux/x64/release/bundle/io.github.tommcguire.packet_scout.desktop
+          [Desktop Entry]
+          Version=1.0
+          Type=Application
+          Name=Packet Scout
+          Comment=PCAP Analysis & Network Triage Tool
+          Exec=packet_scout %U
+          Icon=packet_scout
+          Terminal=false
+          Categories=Network;Utility;
+          StartupWMClass=io.github.tommcguire.packet_scout
+          EOF
           tar -czvf "${{ github.event.repository.name }}_linux_x64.tar.gz" -C build/linux/x64/release/bundle .
 
       # Step 5c: Build & Package macOS (Universal Zip)

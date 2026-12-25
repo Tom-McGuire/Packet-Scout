@@ -209,7 +209,7 @@ class E2eTestHarness {
   }
 
   /// Parses CSV output produced by `CsvExportService` / `exportFilteredPacketsCsv`
-  /// using `package:csv` v8.0.0.
+  /// using `package:csv` v9.0.0.
   static List<List<dynamic>> parseCsvRows(String csvContent) {
     if (csvContent.trim().isEmpty) return const [];
     return Csv(autoDetect: false).decode(csvContent);
