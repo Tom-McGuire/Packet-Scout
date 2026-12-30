@@ -778,6 +778,18 @@ class InspectorViewModel extends ChangeNotifier {
     notifyListeners();
   }
 
+  void toggleProtocolEnabled(String ruleId) {
+    final rules = _repository.customRules.map((r) {
+      if (r.id == ruleId) {
+        return r.copyWith(isEnabled: !r.isEnabled);
+      }
+      return r;
+    }).toList();
+    _repository.updateCustomProtocols(rules);
+    _refreshState();
+    notifyListeners();
+  }
+
   void markIpExpected(String ip) {
     final updated = _repository.baselineProfile.copyWith(
       expectedIps: {..._repository.baselineProfile.expectedIps, ip},

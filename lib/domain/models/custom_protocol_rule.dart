@@ -137,12 +137,15 @@ class CustomProtocolRule {
     required this.defaultTriageStatus,
     this.ipProtocol, // 6 (TCP) or 17 (UDP)
     this.port,
+    this.ports,
     this.portDirection = PortMatchDirection.either,
     this.ipAddressFilter,
     this.magicBytesOffset,
     this.magicBytesHex,
     this.fieldSlices = const [],
     this.isVisible = true,
+    this.isBuiltIn = false,
+    this.isEnabled = true,
   });
 
   final String id;
@@ -151,12 +154,15 @@ class CustomProtocolRule {
   final TriageStatus defaultTriageStatus;
   final int? ipProtocol;
   final int? port;
+  final List<int>? ports;
   final PortMatchDirection portDirection;
   final String? ipAddressFilter;
   final int? magicBytesOffset;
   final List<int>? magicBytesHex;
   final List<ProtocolFieldSlice> fieldSlices;
   final bool isVisible;
+  final bool isBuiltIn;
+  final bool isEnabled;
 
   CustomProtocolRule copyWith({
     String? id,
@@ -165,12 +171,15 @@ class CustomProtocolRule {
     TriageStatus? defaultTriageStatus,
     int? ipProtocol,
     int? port,
+    List<int>? ports,
     PortMatchDirection? portDirection,
     String? ipAddressFilter,
     int? magicBytesOffset,
     List<int>? magicBytesHex,
     List<ProtocolFieldSlice>? fieldSlices,
     bool? isVisible,
+    bool? isBuiltIn,
+    bool? isEnabled,
   }) {
     return CustomProtocolRule(
       id: id ?? this.id,
@@ -179,12 +188,15 @@ class CustomProtocolRule {
       defaultTriageStatus: defaultTriageStatus ?? this.defaultTriageStatus,
       ipProtocol: ipProtocol ?? this.ipProtocol,
       port: port ?? this.port,
+      ports: ports ?? this.ports,
       portDirection: portDirection ?? this.portDirection,
       ipAddressFilter: ipAddressFilter ?? this.ipAddressFilter,
       magicBytesOffset: magicBytesOffset ?? this.magicBytesOffset,
       magicBytesHex: magicBytesHex ?? this.magicBytesHex,
       fieldSlices: fieldSlices ?? this.fieldSlices,
       isVisible: isVisible ?? this.isVisible,
+      isBuiltIn: isBuiltIn ?? this.isBuiltIn,
+      isEnabled: isEnabled ?? this.isEnabled,
     );
   }
 
@@ -198,7 +210,7 @@ class CustomProtocolRule {
     if (ipAddressFilter != null && ipAddressFilter!.isNotEmpty) {
       score += 100;
     }
-    if (port != null) {
+    if ((ports != null && ports!.isNotEmpty) || port != null) {
       score += 50;
       if (portDirection != PortMatchDirection.either) {
         score += 10;
@@ -213,6 +225,18 @@ class CustomProtocolRule {
     return score;
   }
 
+  /// Effective list of ports matched by this rule (combining [port] and [ports]).
+  List<int> get effectivePorts {
+    final result = <int>[];
+    if (ports != null && ports!.isNotEmpty) {
+      result.addAll(ports!);
+    }
+    if (port != null && !result.contains(port!)) {
+      result.add(port!);
+    }
+    return result;
+  }
+
   bool matches({
     required int? ipProto,
     required int? srcPort,
@@ -221,23 +245,29 @@ class CustomProtocolRule {
     required String dstIp,
     required List<int> payload,
   }) {
+    if (!isEnabled) {
+      return false;
+    }
+
     // 1. IP Protocol check (e.g. TCP=6, UDP=17)
     if (ipProtocol != null && ipProto != null && ipProto != ipProtocol) {
       return false;
     }
 
-    // 2. Port check
-    if (port != null) {
+    // 2. Port check (supports single [port] and multi-port [ports])
+    final matchPorts = effectivePorts;
+    if (matchPorts.isNotEmpty) {
       bool portMatch = false;
       switch (portDirection) {
         case PortMatchDirection.src:
-          portMatch = srcPort == port;
+          portMatch = srcPort != null && matchPorts.contains(srcPort);
           break;
         case PortMatchDirection.dst:
-          portMatch = dstPort == port;
+          portMatch = dstPort != null && matchPorts.contains(dstPort);
           break;
         case PortMatchDirection.either:
-          portMatch = srcPort == port || dstPort == port;
+          portMatch = (srcPort != null && matchPorts.contains(srcPort)) ||
+              (dstPort != null && matchPorts.contains(dstPort));
           break;
       }
       if (!portMatch) return false;
@@ -312,12 +342,15 @@ class CustomProtocolRule {
         'defaultTriageStatus': defaultTriageStatus.name,
         'ipProtocol': ipProtocol,
         'port': port,
+        if (ports != null) 'ports': ports,
         'portDirection': portDirection.name,
         'ipAddressFilter': ipAddressFilter,
         'magicBytesOffset': magicBytesOffset,
         'magicBytesHex': magicBytesHex,
         'fieldSlices': fieldSlices.map((s) => s.toJson()).toList(),
         'isVisible': isVisible,
+        if (isBuiltIn) 'isBuiltIn': isBuiltIn,
+        'isEnabled': isEnabled,
       };
 
   factory CustomProtocolRule.fromMap(Map<String, dynamic> map) =>
@@ -332,6 +365,7 @@ class CustomProtocolRule {
           TriageStatus.fromString(json['defaultTriageStatus'] as String?),
       ipProtocol: json['ipProtocol'] as int?,
       port: json['port'] as int?,
+      ports: (json['ports'] as List<dynamic>?)?.map((e) => e as int).toList(),
       portDirection:
           PortMatchDirection.fromString(json['portDirection'] as String?),
       ipAddressFilter: json['ipAddressFilter'] as String?,
@@ -345,6 +379,8 @@ class CustomProtocolRule {
               .toList() ??
           const [],
       isVisible: json['isVisible'] as bool? ?? true,
+      isBuiltIn: json['isBuiltIn'] as bool? ?? false,
+      isEnabled: json['isEnabled'] as bool? ?? true,
     );
   }
 

@@ -1589,7 +1589,14 @@ void main() {
             isTrue,
           );
 
-          expect(libStorage.loadCustomProtocols().single.id, equals('rule_acme'));
+          expect(
+            libStorage
+                .loadCustomProtocols()
+                .where((r) => !r.isBuiltIn)
+                .single
+                .id,
+            equals('rule_acme'),
+          );
           expect(libStorage.loadBaselineProfile().id, equals('nested_prof'));
           expect(libStorage.loadSenders().single.ipAddress, equals('10.20.0.5'));
           expect(libStorage.loadReceivers().single.ipAddress, equals('10.20.0.10'));
@@ -1637,8 +1644,11 @@ void main() {
           expect(counts['protocols'], equals(1));
           expect(counts['sources'], equals(1));
           expect(counts['destinations'], equals(1));
-          expect(repoB.customRules.single.ipAddressFilter, equals('192.168.1.10'));
-          expect(repoB.customRules.single.fieldSlices.length, equals(4));
+          final importedRule = repoB.customRules
+              .where((r) => !r.isBuiltIn)
+              .single;
+          expect(importedRule.ipAddressFilter, equals('192.168.1.10'));
+          expect(importedRule.fieldSlices.length, equals(4));
           expect(repoB.senders.single.filterKey, equals('192.168.1.10:45820'));
           expect(repoB.receivers.single.filterKey, equals('192.168.1.200:45820'));
 
@@ -3266,7 +3276,14 @@ void main() {
           final lib = ProtocolLibraryService(storageDirectory: emptyDir);
           final ai = AiSettingsStorageService(storageDirectory: emptyDir);
 
-          expect(lib.loadCustomProtocols(), isEmpty);
+          expect(
+            lib.loadCustomProtocols().where((r) => !r.isBuiltIn),
+            isEmpty,
+          );
+          expect(
+            lib.loadCustomProtocols().where((r) => r.isBuiltIn).length,
+            equals(3),
+          );
           expect(lib.loadSenders(), isEmpty);
           expect(lib.loadReceivers(), isEmpty);
           final baseline = lib.loadBaselineProfile();
@@ -3297,7 +3314,14 @@ void main() {
           final lib = ProtocolLibraryService(storageDirectory: corruptDir);
           final ai = AiSettingsStorageService(storageDirectory: corruptDir);
 
-          expect(lib.loadCustomProtocols(), isEmpty);
+          expect(
+            lib.loadCustomProtocols().where((r) => !r.isBuiltIn),
+            isEmpty,
+          );
+          expect(
+            lib.loadCustomProtocols().where((r) => r.isBuiltIn).length,
+            equals(3),
+          );
           expect(lib.loadBaselineProfile().id, equals('default'));
           expect(lib.loadSenders(), isEmpty);
           expect(lib.loadReceivers(), isEmpty);

@@ -1528,6 +1528,16 @@ void main() {
             of: find.byType(AiAssistantPanel),
             matching: find.widgetWithText(ListTile, 'DNS'),
           );
+          final overlayList = find.ancestor(
+            of: find.widgetWithText(ListTile, 'Art-Net'),
+            matching: find.byType(Scrollable),
+          ).first;
+          await tester.scrollUntilVisible(
+            dnsTile,
+            80,
+            scrollable: overlayList,
+          );
+          await tester.pumpAndSettle();
           expect(dnsTile, findsOneWidget);
           await tester.tap(dnsTile);
           await tester.pumpAndSettle();

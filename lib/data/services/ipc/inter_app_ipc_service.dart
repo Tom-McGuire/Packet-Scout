@@ -2,8 +2,6 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
-import 'package:flutter/foundation.dart';
-
 /// Loopback IPC service for inter-application communication across the
 /// Network Suite (e.g., receiving `open_pcap` commands from TShark Interface
 /// or other companion tools into an already-running Packet Scout instance).
@@ -53,13 +51,13 @@ class InterAppIpcService {
       server.listen(
         (client) => _handleClient(client, onCommand),
         onError: (Object err) {
-          debugPrint('InterAppIpcService server error: $err');
+          stderr.writeln('InterAppIpcService server error: $err');
         },
       );
 
       return server;
     } catch (e) {
-      debugPrint(
+      stderr.writeln(
         'InterAppIpcService: could not bind listener on port $port: $e',
       );
       return null;
@@ -98,7 +96,7 @@ class InterAppIpcService {
       await socket.close();
       return true;
     } catch (e) {
-      debugPrint(
+      stderr.writeln(
         'InterAppIpcService: failed to send command to port $port: $e',
       );
       socket?.destroy();
@@ -141,7 +139,7 @@ class InterAppIpcService {
           onCommand(decoded);
         }
       } catch (e) {
-        debugPrint('InterAppIpcService: failed to decode JSON payload: $e');
+        stderr.writeln('InterAppIpcService: failed to decode JSON payload: $e');
       }
     }
 
@@ -274,7 +272,7 @@ class InterAppIpcService {
         }
       },
       onError: (Object err) {
-        debugPrint('InterAppIpcService client error: $err');
+        stderr.writeln('InterAppIpcService client error: $err');
         client.destroy();
       },
       onDone: () {

@@ -6,7 +6,7 @@ import '../../../domain/models/baseline_profile.dart';
 import '../../../domain/models/timeline_bucket.dart';
 import '../../../domain/models/endpoint_rule.dart';
 import '../services/database/packet_database_service.dart';
-import 'package:network_suite_shared/network_suite_shared.dart';
+import 'package:network_suite_shared/network_suite_shared_core.dart';
 import '../services/parser/packet_dissector.dart';
 import '../services/parser/demo_pcap_generator.dart';
 import '../services/storage/protocol_library_service.dart';
@@ -85,7 +85,7 @@ class PacketRepository {
 
   String exportLibraryBundle() {
     return _storageService.exportLibraryBundleJson(
-      protocols: _customRules,
+      protocols: _customRules.where((r) => !r.isBuiltIn).toList(),
       sources: _senders,
       destinations: _receivers,
     );
@@ -544,7 +544,11 @@ class PacketRepository {
   }
 
   /// Deletes a custom protocol rule and retroactively re-evaluates remaining rules.
+  /// Built-in protocol definitions cannot be deleted.
   int deleteCustomProtocol(String ruleId) {
+    if (_customRules.any((r) => r.id == ruleId && r.isBuiltIn)) {
+      return 0;
+    }
     _customRules = _customRules.where((r) => r.id != ruleId).toList();
     _storageService.saveCustomProtocols(_customRules);
     return _dbService.relabelAllCustomProtocols(

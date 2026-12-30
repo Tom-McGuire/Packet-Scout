@@ -493,13 +493,32 @@ void main() {
     expect(find.textContaining('Sources ('), findsOneWidget);
     expect(find.textContaining('Destinations ('), findsOneWidget);
 
-    // Verify eye visibility button, edit button, and delete button exist
-    expect(find.byIcon(Icons.visibility), findsOneWidget);
+    // Scroll to the user rule card ('Visible Protocol') which sits below the 3 built-in rules
+    final dialogList = find.descendant(
+      of: find.byType(Dialog),
+      matching: find.byType(Scrollable),
+    ).last;
+    await tester.scrollUntilVisible(
+      find.text('Visible Protocol'),
+      120,
+      scrollable: dialogList,
+    );
+    await tester.pumpAndSettle();
+
+    // Verify eye visibility, edit, and delete buttons exist on the user rule card
+    final visibleProtoCard = find.ancestor(
+      of: find.text('Visible Protocol'),
+      matching: find.byType(Card),
+    );
+    final eyeButton = find.descendant(
+      of: visibleProtoCard,
+      matching: find.byIcon(Icons.visibility),
+    );
+    expect(eyeButton, findsOneWidget);
     expect(find.byIcon(Icons.edit), findsOneWidget);
     expect(find.byIcon(Icons.delete_outline), findsOneWidget);
 
-    // Tap Eye button to toggle visibility for 'Visible Protocol'
-    final eyeButton = find.byIcon(Icons.visibility);
+    await tester.ensureVisible(eyeButton);
     await tester.tap(eyeButton);
     await tester.pumpAndSettle();
 

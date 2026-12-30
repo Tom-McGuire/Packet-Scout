@@ -269,8 +269,12 @@ class _CustomLibraryDialogState extends State<CustomLibraryDialog>
                 ? 'UDP'
                 : 'IP ${rule.ipProtocol ?? "*"}';
 
+        final portsLabel = rule.effectivePorts.isNotEmpty
+            ? rule.effectivePorts.join(', ')
+            : '*';
+
         return Opacity(
-          opacity: rule.isVisible ? 1.0 : 0.55,
+          opacity: (rule.isEnabled && rule.isVisible) ? 1.0 : 0.55,
           child: Card(
             elevation: 0,
             shape: RoundedRectangleBorder(
@@ -316,6 +320,39 @@ class _CustomLibraryDialogState extends State<CustomLibraryDialog>
                                 style: TextStyle(fontSize: 10, color: Colors.blueGrey[700]),
                               ),
                             ),
+                            if (rule.isBuiltIn) ...[
+                              const SizedBox(width: 6),
+                              Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                decoration: BoxDecoration(
+                                  color: Colors.indigo.withAlpha(35),
+                                  borderRadius: BorderRadius.circular(4),
+                                  border: Border.all(color: Colors.indigoAccent.withAlpha(90)),
+                                ),
+                                child: const Text(
+                                  'Built-in',
+                                  style: TextStyle(
+                                    fontSize: 10,
+                                    color: Colors.indigoAccent,
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                ),
+                              ),
+                            ],
+                            if (!rule.isEnabled) ...[
+                              const SizedBox(width: 6),
+                              Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                decoration: BoxDecoration(
+                                  color: Colors.grey.withAlpha(35),
+                                  borderRadius: BorderRadius.circular(4),
+                                ),
+                                child: const Text(
+                                  'Disabled',
+                                  style: TextStyle(fontSize: 10, color: Colors.grey, fontWeight: FontWeight.bold),
+                                ),
+                              ),
+                            ],
                             if (!rule.isVisible) ...[
                               const SizedBox(width: 6),
                               Container(
@@ -338,7 +375,7 @@ class _CustomLibraryDialogState extends State<CustomLibraryDialog>
                           runSpacing: 4,
                           children: [
                             Text(
-                              '$protoName port ${rule.port ?? "*"} (${rule.portDirection.name})',
+                              '$protoName port $portsLabel (${rule.portDirection.name})',
                               style: const TextStyle(fontSize: 12, color: Colors.grey),
                             ),
                             if (hasMagic)
@@ -378,51 +415,67 @@ class _CustomLibraryDialogState extends State<CustomLibraryDialog>
                     },
                   ),
 
-                  // 2. Edit Button
-                  IconButton(
-                    icon: const Icon(Icons.edit, size: 20),
-                    tooltip: 'Edit Protocol',
-                    onPressed: () async {
-                      final updated = await showDialog<CustomProtocolRule>(
-                        context: context,
-                        builder: (ctx) => AddProtocolDialog(existingRule: rule),
-                      );
-                      if (updated != null) {
-                        vm.updateCustomProtocol(updated);
-                        setState(() {});
-                      }
-                    },
-                  ),
+                  // 2. Built-in rules are read-only & toggleable; user rules can be edited/deleted.
+                  if (rule.isBuiltIn)
+                    Tooltip(
+                      message: rule.isEnabled
+                          ? 'Built-in signature enabled (click to disable)'
+                          : 'Built-in signature disabled (click to enable)',
+                      child: Switch(
+                        value: rule.isEnabled,
+                        onChanged: (_) {
+                          vm.toggleProtocolEnabled(rule.id);
+                          setState(() {});
+                        },
+                      ),
+                    )
+                  else ...[
+                    // Edit Button
+                    IconButton(
+                      icon: const Icon(Icons.edit, size: 20),
+                      tooltip: 'Edit Protocol',
+                      onPressed: () async {
+                        final updated = await showDialog<CustomProtocolRule>(
+                          context: context,
+                          builder: (ctx) => AddProtocolDialog(existingRule: rule),
+                        );
+                        if (updated != null) {
+                          vm.updateCustomProtocol(updated);
+                          setState(() {});
+                        }
+                      },
+                    ),
 
-                  // 3. Delete Button
-                  IconButton(
-                    icon: const Icon(Icons.delete_outline, size: 20, color: Colors.redAccent),
-                    tooltip: 'Delete Protocol',
-                    onPressed: () async {
-                      final confirm = await showDialog<bool>(
-                        context: context,
-                        builder: (ctx) => AlertDialog(
-                          title: const Text('Delete Protocol Rule'),
-                          content: Text('Are you sure you want to delete "${rule.name}"? Packets will be re-labeled.'),
-                          actions: [
-                            TextButton(
-                              onPressed: () => Navigator.of(ctx).pop(false),
-                              child: const Text('Cancel'),
-                            ),
-                            FilledButton(
-                              style: FilledButton.styleFrom(backgroundColor: Colors.redAccent),
-                              onPressed: () => Navigator.of(ctx).pop(true),
-                              child: const Text('Delete'),
-                            ),
-                          ],
-                        ),
-                      );
-                      if (confirm == true) {
-                        vm.deleteCustomProtocol(rule.id);
-                        setState(() {});
-                      }
-                    },
-                  ),
+                    // Delete Button
+                    IconButton(
+                      icon: const Icon(Icons.delete_outline, size: 20, color: Colors.redAccent),
+                      tooltip: 'Delete Protocol',
+                      onPressed: () async {
+                        final confirm = await showDialog<bool>(
+                          context: context,
+                          builder: (ctx) => AlertDialog(
+                            title: const Text('Delete Protocol Rule'),
+                            content: Text('Are you sure you want to delete "${rule.name}"? Packets will be re-labeled.'),
+                            actions: [
+                              TextButton(
+                                onPressed: () => Navigator.of(ctx).pop(false),
+                                child: const Text('Cancel'),
+                              ),
+                              FilledButton(
+                                style: FilledButton.styleFrom(backgroundColor: Colors.redAccent),
+                                onPressed: () => Navigator.of(ctx).pop(true),
+                                child: const Text('Delete'),
+                              ),
+                            ],
+                          ),
+                        );
+                        if (confirm == true) {
+                          vm.deleteCustomProtocol(rule.id);
+                          setState(() {});
+                        }
+                      },
+                    ),
+                  ],
                 ],
               ),
             ),

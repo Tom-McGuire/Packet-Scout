@@ -1339,7 +1339,10 @@ void main() {
       expect(File(p.join(nestedDir.path, 'sender_library.json')).existsSync(), isTrue);
       expect(File(p.join(nestedDir.path, 'receiver_library.json')).existsSync(), isTrue);
 
-      expect(service.loadCustomProtocols().first.name, equals('TestProto'));
+      expect(
+        service.loadCustomProtocols().where((r) => !r.isBuiltIn).first.name,
+        equals('TestProto'),
+      );
       expect(service.loadBaselineProfile().expectedIps, contains('10.0.0.1'));
       expect(service.loadSenders().first.name, equals('Sender1'));
       expect(service.loadReceivers().first.name, equals('Receiver1'));
@@ -1355,7 +1358,14 @@ void main() {
       final lib = ProtocolLibraryService(storageDirectory: emptyDir);
 
       expect(ai.loadSettings().geminiApiKey, isEmpty);
-      expect(lib.loadCustomProtocols(), isEmpty);
+      expect(
+        lib.loadCustomProtocols().where((r) => !r.isBuiltIn),
+        isEmpty,
+      );
+      expect(
+        lib.loadCustomProtocols().where((r) => r.isBuiltIn).length,
+        equals(3),
+      );
       expect(lib.loadSenders(), isEmpty);
       expect(lib.loadReceivers(), isEmpty);
     });

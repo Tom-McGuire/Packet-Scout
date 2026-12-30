@@ -1,6 +1,7 @@
 import 'dart:io';
 import 'dart:convert';
 import 'package:path/path.dart' as p;
+import '../../../domain/models/builtin_protocol_rules.dart';
 import '../../../domain/models/custom_protocol_rule.dart';
 import '../../../domain/models/baseline_profile.dart';
 import '../../../domain/models/endpoint_rule.dart';
@@ -58,14 +59,42 @@ class ProtocolLibraryService {
   }
 
   List<CustomProtocolRule> loadCustomProtocols() {
+    List<CustomProtocolRule> saved = const [];
     try {
       final file = _resolveReadFile(_protocolsFileName);
       if (file.existsSync()) {
         final content = file.readAsStringSync();
-        return CustomProtocolRule.deserializeList(content);
+        saved = CustomProtocolRule.deserializeList(content);
       }
     } catch (_) {}
-    return [];
+    return mergeWithBuiltIns(saved);
+  }
+
+  /// Merges canonical read-only [BuiltinProtocolRules] with persisted [saved]
+  /// rules, honoring saved `isEnabled` / `isVisible` toggle states for built-ins.
+  static List<CustomProtocolRule> mergeWithBuiltIns(
+    List<CustomProtocolRule> saved,
+  ) {
+    final savedById = {for (final r in saved) r.id: r};
+    final merged = <CustomProtocolRule>[];
+    for (final builtIn in BuiltinProtocolRules.all) {
+      final persisted = savedById[builtIn.id];
+      merged.add(
+        persisted != null
+            ? builtIn.copyWith(
+                isEnabled: persisted.isEnabled,
+                isVisible: persisted.isVisible,
+                isBuiltIn: true,
+              )
+            : builtIn,
+      );
+    }
+    for (final rule in saved) {
+      if (!BuiltinProtocolRules.allIds.contains(rule.id)) {
+        merged.add(rule);
+      }
+    }
+    return merged;
   }
 
   void saveCustomProtocols(List<CustomProtocolRule> rules) {

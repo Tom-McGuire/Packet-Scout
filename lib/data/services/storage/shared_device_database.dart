@@ -1,6 +1,8 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:network_suite_shared/network_suite_shared_core.dart'
+    show SuitePaths;
 import 'package:path/path.dart' as p;
 import 'package:sqlite3/sqlite3.dart';
 
@@ -41,23 +43,10 @@ class SharedDeviceDatabase {
     }
   }
 
-  /// Resolves the canonical shared database directory based on host OS.
+  /// Resolves the canonical shared database directory based on host OS,
+  /// honoring opt-in `SCOUT_DATA_DIR` / `--data-dir` overrides via [SuitePaths].
   static String getDefaultDirectoryPath() {
-    if (Platform.isWindows) {
-      final localAppData = Platform.environment['LOCALAPPDATA'] ??
-          p.join(Platform.environment['USERPROFILE'] ?? 'C:', 'AppData', 'Local');
-      return p.join(localAppData, 'NetworkSuite');
-    } else if (Platform.isMacOS) {
-      final home = Platform.environment['HOME'] ?? '';
-      return p.join(home, 'Library', 'Application Support', 'NetworkSuite');
-    } else {
-      final xdg = Platform.environment['XDG_DATA_HOME'];
-      if (xdg != null && xdg.isNotEmpty) {
-        return p.join(xdg, 'NetworkSuite');
-      }
-      final home = Platform.environment['HOME'] ?? '';
-      return p.join(home, '.local', 'share', 'NetworkSuite');
-    }
+    return SuitePaths.rootDataDir();
   }
 
   /// Resolves the default shared database file path.

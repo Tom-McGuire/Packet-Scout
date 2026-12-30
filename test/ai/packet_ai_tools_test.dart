@@ -266,10 +266,17 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Select Protocol (/p)'), findsOneWidget);
-      expect(find.text('sACN AI Test'), findsOneWidget);
+      final sacnTile = find.widgetWithText(ListTile, 'sACN AI Test');
+      final popupScrollable = find.descendant(
+        of: find.byType(AiAssistantPanel),
+        matching: find.byType(Scrollable),
+      ).last;
+      await tester.scrollUntilVisible(sacnTile, 80, scrollable: popupScrollable);
+      await tester.pumpAndSettle();
+      expect(sacnTile, findsOneWidget);
 
       // Tap 'sACN AI Test' item to insert into text field
-      await tester.tap(find.text('sACN AI Test'));
+      await tester.tap(sacnTile);
       await tester.pumpAndSettle();
 
       // Verify text field now contains /p:"sACN AI Test"
